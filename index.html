@@ -8435,9 +8435,10 @@ function renderPromotionStudents() {
     return;
   }
 
-  const students = state.students.filter(s =>
-    String(s.Class || '').trim() === selectedClass
-  );
+const students = state.students.filter(s =>
+  String(s.Class || '').trim() === selectedClass &&
+  String(s.Status || 'Active').trim().toLowerCase() === 'active'
+);
 
   total.textContent = students.length;
 
