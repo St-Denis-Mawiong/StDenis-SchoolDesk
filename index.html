@@ -5205,7 +5205,26 @@ header .profile small {
 #page-markbooks #markbook-assignments {
   display: none !important;
 }
+/* 440px and above */
+@media (min-width: 440px) {
+  .markbook-exam-label {
+    font-size: 13px !important;
+  }
+}
 
+/* 412px to 439px */
+@media (min-width: 412px) and (max-width: 439px) {
+  .markbook-exam-label {
+    font-size: 12px !important;
+  }
+}
+
+/* 411px and below */
+@media (max-width: 411px) {
+  .markbook-exam-label {
+    font-size: 10px !important;
+  }
+}
   </style>
 </head>
 <body>
@@ -11275,9 +11294,10 @@ callServer('saveMarkbookMarks', [payload], function(result) {
         ? exam.name
         : exam.label;
       label.style.display = 'block';
-      label.style.fontSize = '11px';
+      label.style.fontSize = '10px';
       label.style.textAlign = 'center';
       label.style.whiteSpace = 'nowrap';
+      label.className = 'markbook-exam-label';
       const value = document.createElement('h3');
 
       if (!saved) {
