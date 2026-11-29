@@ -5564,7 +5564,7 @@ header .profile small {
           <div class="toolbar">
   <select id="student-view" onchange="renderStudents()">
     <option value="current">Current Students</option>
-    <option value="completed">Completed Students</option>
+    <option value="dropbox">Dropbox</option>
   </select>
 
   <input id="student-search" class="search"
@@ -8400,18 +8400,26 @@ setTimeout(() => {
 });
 
 
+
 function renderStudents() {
   const q = ($('student-search')?.value || '').toLowerCase();
   const view = $('student-view')?.value || 'current';
 
   const filtered = state.students.filter(s => {
-    const isCompleted =
+    const location = String(s.StudentLocation || '')
+      .trim().toLowerCase();
+
+    // Keep existing Completed records in Dropbox during transition.
+    const isDropbox =
+      location === 'dropbox' ||
       String(s.Class || '').trim().toLowerCase() === 'completed';
 
-    const matchesView = view === 'completed'
-      ? isCompleted
-      : !isCompleted &&
-        String(s.Status || 'Active').toLowerCase() === 'active';
+    const isActive =
+      String(s.Status || 'Active').trim().toLowerCase() === 'active';
+
+    const matchesView = view === 'dropbox'
+      ? isDropbox && isActive
+      : !isDropbox && isActive;
 
     const matchesSearch = [
       s.Name, s.StudentID, s.Class, s.Guardian
@@ -8444,6 +8452,7 @@ function renderStudents() {
       ).join('')
     : '<tr><td colspan="6" class="empty">No students found.</td></tr>';
 }
+
 
 function renderPromotionStudents() {
   const selectedClass = $('promotion-class').value;
