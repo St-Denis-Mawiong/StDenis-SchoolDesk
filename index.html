@@ -12010,6 +12010,28 @@ if (!studentSelect.dataset.searchEventsAttached) {
 
   studentSelect.dataset.searchEventsAttached = 'true';
 }
+  if (!document.body.dataset.newMarkSearchOutsideAttached) {
+
+  document.addEventListener('click', function(event) {
+
+    const wrapper = document.getElementById(
+      'markbook-new-search-wrapper'
+    );
+
+    if (wrapper && !wrapper.contains(event.target)) {
+      const suggestions = wrapper.querySelector(
+        '.markbook-new-suggestions'
+      );
+
+      if (suggestions) {
+        suggestions.style.display = 'none';
+      }
+    }
+
+  });
+
+  document.body.dataset.newMarkSearchOutsideAttached = 'true';
+}
   const progress =
     document.getElementById('markbook-new-progress');
 
