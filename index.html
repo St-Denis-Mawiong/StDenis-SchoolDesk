@@ -9089,7 +9089,42 @@ if (photoId) {
     photo.style.height = '100%';
     photo.style.objectFit = 'cover';
     photo.style.borderRadius = 'inherit';
+    photo.style.cursor = 'zoom-in';
 
+photo.onclick = function() {
+  const viewer = document.createElement('div');
+
+  viewer.style.cssText = `
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.88);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:99999;
+    padding:20px;
+    cursor:zoom-out;
+  `;
+
+  const enlarged = document.createElement('img');
+  enlarged.src = dataUrl;
+  enlarged.alt = photo.alt;
+
+  enlarged.style.cssText = `
+    max-width:100%;
+    max-height:90%;
+    object-fit:contain;
+    border-radius:8px;
+  `;
+
+  viewer.appendChild(enlarged);
+
+  viewer.onclick = function() {
+    viewer.remove();
+  };
+
+  document.body.appendChild(viewer);
+};
     photo.onerror = function() {
       avatar.textContent = initials(student.Name);
       delete window.schoolDeskPhotoCache[photoId];
