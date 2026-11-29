@@ -6997,9 +6997,7 @@ if (saved && saved.photoURL === photoURL && saved.dataUrl) {
   window.schoolDeskPhotoCache[photoId] = saved.dataUrl;
   continue;
 }
-      }
-
-        await new Promise(resolve => {
+    await new Promise(resolve => {
           callServer(
             'getStudentPhoto',
             [photoId],
