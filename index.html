@@ -7906,7 +7906,9 @@ refreshData();
     const date = today();
     const todays = state.attendance.filter(a=>a.Date===date);
    const currentStudents = state.students.filter(s =>
-  String(s.Class || '').trim().toLowerCase() !== 'completed'
+  String(s.Class || '').trim().toLowerCase() !== 'completed' &&
+  String(s.StudentLocation || '').trim().toLowerCase() !== 'dropbox' &&
+  String(s.Status || 'Active').trim().toLowerCase() === 'active'
 );
 
 $('stat-students').textContent = currentStudents.length;
