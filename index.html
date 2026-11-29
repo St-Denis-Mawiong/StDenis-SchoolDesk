@@ -6807,7 +6807,7 @@ function initializeSchoolDeskPageHistory() {
 }
 
 initializeSchoolDeskPageHistory();
- function callServer(fn, args, success, failure) {
+ function callServer(fn, args, success, failure, quiet = false) {
    const requestStartedAt = Date.now();
   const endpoint = 'https://script.google.com/macros/s/AKfycbxsYjpgS7Dz_MbUcN-tfhTtdClTI9XUuVlSaxSL_KYb7FZqKNd0JtuTsb6dhtuQKwt-/exec';
 
@@ -6828,9 +6828,11 @@ initializeSchoolDeskPageHistory();
 const timeoutId = setTimeout(function() {
   cleanup();
   const err = new Error('Google server took too long to respond. Please try Refresh again.');
+if (!quiet) {
   showMessage(err.message, true);
-  if (failure) failure(err);
   toast('Request timed out.');
+}
+if (failure) failure(err);
 }, 15000);
 
   let finished = false;
@@ -6843,36 +6845,41 @@ delete window[callbackName];
 script.remove();
 }
   window[callbackName] = function(result) {
-    if (fn === 'saveMarkbookMarks' || fn === 'saveMarkbookProgress') {
-  console.log('FULL MARKBOOK SERVER RESPONSE:', result);
-}
-    if (fn === 'saveMarkbookMarks' || fn === 'saveMarkbookProgress') {
-      console.log(
-        'Markbook browser request: ' +
-        (Date.now() - requestStartedAt) + ' ms'
-      );
-    }
-    cleanup();
+  if (fn === 'saveMarkbookMarks' || fn === 'saveMarkbookProgress') {
+    console.log('FULL MARKBOOK SERVER RESPONSE:', result);
+    console.log(
+      'Markbook browser request: ' +
+      (Date.now() - requestStartedAt) + ' ms'
+    );
+  }
 
-    if (result && result.success === false) {
-      const err = new Error(result.error || 'Request failed');
+  cleanup();
+
+  if (result && result.success === false) {
+    const err = new Error(result.error || 'Request failed');
+
+    if (!quiet) {
       showMessage(err.message, true);
-      if (failure) failure(err);
       toast('Could not complete the request.');
-      return;
     }
 
-    if (success) success(result);
-  };
-
-  script.onerror = function() {
-    cleanup();
-    const err = new Error('Could not connect to the SchoolDesk server.');
-    showMessage(err.message, true);
     if (failure) failure(err);
-    toast('Could not complete the request.');
-  };
+    return;
+  }
 
+  if (success) success(result);
+};
+   script.onerror = function() {
+  cleanup();
+  const err = new Error('Could not connect to the SchoolDesk server.');
+
+  if (!quiet) {
+    showMessage(err.message, true);
+    toast('Could not complete the request.');
+  }
+
+  if (failure) failure(err);
+};
   document.head.appendChild(script);
   }
   
@@ -6890,10 +6897,152 @@ function refreshData() {
     state.holidays = data.holidays || [];
     clearMessage();
     renderAll();
+    preloadStudentPhotos();
     toast('Ki data baroh lah refresh');
   });
 }
+let schoolDeskPhotoDBPromise;
 
+function openSchoolDeskPhotoDB() {
+  if (!window.indexedDB) {
+    return Promise.reject(new Error('IndexedDB unavailable'));
+  }
+
+  if (!schoolDeskPhotoDBPromise) {
+    schoolDeskPhotoDBPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open('SchoolDeskPhotoDB', 1);
+
+      request.onupgradeneeded = function() {
+        const db = request.result;
+
+        if (!db.objectStoreNames.contains('photos')) {
+          db.createObjectStore('photos', {
+            keyPath: 'photoId'
+          });
+        }
+      };
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  return schoolDeskPhotoDBPromise;
+}
+
+function getSavedStudentPhoto(photoId) {
+  return openSchoolDeskPhotoDB().then(db =>
+    new Promise((resolve, reject) => {
+      const request = db.transaction('photos', 'readonly')
+        .objectStore('photos')
+        .get(photoId);
+
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    })
+  );
+}
+
+function saveStudentPhoto(photoId, photoURL, dataUrl) {
+  return openSchoolDeskPhotoDB().then(db =>
+    new Promise((resolve, reject) => {
+      const request = db.transaction('photos', 'readwrite')
+        .objectStore('photos')
+        .put({
+          photoId: photoId,
+          photoURL: photoURL,
+          dataUrl: dataUrl
+        });
+
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    })
+  );
+}
+
+function getStudentPhotoId(photoURL) {
+  const url = String(photoURL || '');
+
+  return url.match(/\/d\/([^/]+)/)?.[1] ||
+         url.match(/[?&]id=([^&]+)/)?.[1] ||
+         null;
+}
+
+async function preloadStudentPhotos() {
+  const students = (state.students || []).filter(student =>
+    student.PhotoURL && getStudentPhotoId(student.PhotoURL)
+  );
+
+  let nextIndex = 0;
+
+  async function preloadWorker() {
+    while (nextIndex < students.length) {
+      const student = students[nextIndex++];
+      const photoURL = student.PhotoURL;
+      const photoId = getStudentPhotoId(photoURL);
+
+      try {
+        let saved = null;
+
+      try {
+      saved = await getSavedStudentPhoto(photoId);
+      } catch (error) {
+      console.warn('Could not read photo cache:', photoId, error);
+      }
+
+    if (saved && saved.photoURL === photoURL && saved.dataUrl) {
+     window.schoolDeskPhotoCache =
+    window.schoolDeskPhotoCache || {};
+
+    window.schoolDeskPhotoCache[photoId] = saved.dataUrl;
+    continue;
+      }
+
+        await new Promise(resolve => {
+          callServer(
+            'getStudentPhoto',
+            [photoId],
+            async function(result) {
+              if (result && result.success && result.dataUrl) {
+                window.schoolDeskPhotoCache =
+                  window.schoolDeskPhotoCache || {};
+
+                window.schoolDeskPhotoCache[photoId] = result.dataUrl;
+
+                try {
+                  await saveStudentPhoto(
+                    photoId,
+                    photoURL,
+                    result.dataUrl
+                  );
+                } catch (error) {
+                  console.warn('Could not save photo cache:', error);
+                }
+              }
+
+              resolve();
+            },
+            function(error) {
+              console.warn('Photo preload failed:', photoId, error);
+              resolve();
+            },
+            true
+          );
+       });
+
+      } catch (error) {
+        console.warn('Photo cache unavailable:', photoId, error);
+      }
+    }
+  }
+
+  await Promise.all([
+    preloadWorker(),
+    preloadWorker()
+  ]);
+
+  console.log('Student photo background preload finished.');
+}
   function renderAll() {
     renderDashboard(); renderStudents(); renderClasses(); populateClassSelectors(); renderReports(); loadTCStudents();
   }
@@ -9134,26 +9283,59 @@ photo.onclick = function() {
     avatar.replaceChildren(photo);
   }
 
-  // Reuse the photo if we have already retrieved it.
-  const cachedPhoto = window.schoolDeskPhotoCache[photoId];
+  // Check the quick memory cache first.
+const cachedPhoto = window.schoolDeskPhotoCache[photoId];
 
-  if (cachedPhoto) {
-    displayStudentPhoto(cachedPhoto);
-  } else {
-    callServer('getStudentPhoto', [photoId], function(result) {
+function fetchStudentPhotoFromServer() {
+  callServer('getStudentPhoto', [photoId], async function(result) {
+    if (state.currentDocumentStudent !== student) return;
+
+    if (!result || !result.success || !result.dataUrl) {
+      console.error('Could not retrieve student photo.');
+      return;
+    }
+
+    window.schoolDeskPhotoCache[photoId] = result.dataUrl;
+
+    displayStudentPhoto(result.dataUrl);
+
+    try {
+      await saveStudentPhoto(
+        photoId,
+        student.PhotoURL,
+        result.dataUrl
+      );
+    } catch (error) {
+      console.warn('Could not save student photo:', error);
+    }
+  }, function(error) {
+    console.error('Student photo loading failed:', error);
+  });
+}
+
+if (cachedPhoto) {
+  displayStudentPhoto(cachedPhoto);
+} else {
+  getSavedStudentPhoto(photoId)
+    .then(function(saved) {
       if (state.currentDocumentStudent !== student) return;
 
-      if (!result || !result.success || !result.dataUrl) {
-        console.error('Could not retrieve student photo.');
-        return;
+      if (
+        saved &&
+        saved.photoURL === student.PhotoURL &&
+        saved.dataUrl
+      ) {
+        window.schoolDeskPhotoCache[photoId] = saved.dataUrl;
+        displayStudentPhoto(saved.dataUrl);
+      } else {
+        fetchStudentPhotoFromServer();
       }
-
-      // Store the image for future profile previews.
-      window.schoolDeskPhotoCache[photoId] = result.dataUrl;
-
-      displayStudentPhoto(result.dataUrl);
+    })
+    .catch(function(error) {
+      console.warn('Could not read saved photo:', error);
+      fetchStudentPhotoFromServer();
     });
-  }
+}
 }
 }
   $('profile-name').textContent = student.Name || 'Unnamed Student';
