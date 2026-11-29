@@ -5561,7 +5561,19 @@ header .profile small {
 </form>
 </div>
         <div class="panel">
-          <div class="toolbar"><input id="student-search" class="search" placeholder="Search name, ID or class…" oninput="renderStudents()"><span class="muted small" id="student-count" style="align-self:center"></span></div>
+          <div class="toolbar">
+  <select id="student-view" onchange="renderStudents()">
+    <option value="current">Current Students</option>
+    <option value="completed">Completed Students</option>
+  </select>
+
+  <input id="student-search" class="search"
+    placeholder="Search name, ID or class…"
+    oninput="renderStudents()">
+
+  <span class="muted small" id="student-count"
+    style="align-self:center"></span>
+</div>
           <div class="table-wrap"><table><thead><tr><th>KYRTENG KHYNNAH</th><th>CLASS</th><th>GENDER</th><th>KYRTENG KMIE/KPA</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="student-rows"></tbody></table></div>
         </div>
       </section>
@@ -8390,15 +8402,26 @@ setTimeout(() => {
 
 function renderStudents() {
   const q = ($('student-search')?.value || '').toLowerCase();
+  const view = $('student-view')?.value || 'current';
 
- const filtered = state.students.filter(s =>
-  String(s.Status || 'Active').toLowerCase() === 'active' &&
-  String(s.Class || '').trim().toLowerCase() !== 'completed' &&
-  [s.Name, s.StudentID, s.Class, s.Guardian]
-    .some(v => String(v || '').toLowerCase().includes(q))
-);
+  const filtered = state.students.filter(s => {
+    const isCompleted =
+      String(s.Class || '').trim().toLowerCase() === 'completed';
 
-  $('student-count').textContent = filtered.length + ' students';
+    const matchesView = view === 'completed'
+      ? isCompleted
+      : !isCompleted &&
+        String(s.Status || 'Active').toLowerCase() === 'active';
+
+    const matchesSearch = [
+      s.Name, s.StudentID, s.Class, s.Guardian
+    ].some(v => String(v || '').toLowerCase().includes(q));
+
+    return matchesView && matchesSearch;
+  });
+
+  $('student-count').textContent =
+    filtered.length + ' students';
 
   $('student-rows').innerHTML = filtered.length
     ? filtered.map(s =>
@@ -8419,7 +8442,7 @@ function renderStudents() {
         esc(String(s.StudentID || '')) +
         '">Edit</button></td></tr>'
       ).join('')
-    : '<tr><td colspan="6" class="empty">No active students found.</td></tr>';
+    : '<tr><td colspan="6" class="empty">No students found.</td></tr>';
 }
 
 function renderPromotionStudents() {
