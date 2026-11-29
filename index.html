@@ -11644,6 +11644,7 @@ document.getElementById('markbook-new-next')
     );
   });
 
+
 // Save Progress - New Multi-Subject Mark Entry
 document.getElementById('markbook-new-save')
   .addEventListener('click', function() {
@@ -11656,7 +11657,7 @@ document.getElementById('markbook-new-save')
 
     const saveJobs = [];
 
-    // Prepare one save request per subject.
+    // Prepare all subjects for one batch request.
     for (const subject of state.subjects) {
 
       const isMinor =
@@ -11729,48 +11730,25 @@ document.getElementById('markbook-new-save')
 
     button.disabled = true;
     button.textContent = 'Saving...';
+    message.textContent = 'Saving all subjects...';
 
-    let savedCount = 0;
-    let updatedCount = 0;
+    // Send ALL subjects in ONE server request.
+    const payload = {
+      academicYear: state.academicYear,
+      teacherId: window.markbookTeacher.teacherId,
+      className: state.className,
+      examination: state.examination,
+      subjects: saveJobs
+    };
 
-    function finishSaving(text) {
-      button.disabled = false;
-      button.textContent = 'Save Progress';
-      message.textContent = text;
-    }
+    callServer('saveMarkbookProgress', [payload], function(result) {
 
-    // Save subjects one by one.
-    function saveNext(index) {
+      const savedCount = result.savedCount || 0;
+      const updatedCount = result.updatedCount || 0;
 
-      if (index >= saveJobs.length) {
-        finishSaving(
-          'Progress saved successfully! New: ' +
-          savedCount + ', Updated: ' + updatedCount
-        );
-        return;
-      }
+      // Update local saved marks after successful batch saving.
+      saveJobs.forEach(function(job) {
 
-      const job = saveJobs[index];
-
-      message.textContent =
-        'Saving ' + job.subjectName +
-        ' (' + (index + 1) + ' of ' + saveJobs.length + ')...';
-
-      const payload = {
-        academicYear: state.academicYear,
-        teacherId: window.markbookTeacher.teacherId,
-        className: state.className,
-        subjectName: job.subjectName,
-        examination: state.examination,
-        students: job.students
-      };
-
-      callServer('saveMarkbookMarks', [payload], function(result) {
-
-        savedCount += result.savedCount || 0;
-        updatedCount += result.updatedCount || 0;
-
-        // Update local saved marks and clear successfully saved edits.
         job.students.forEach(function(student) {
 
           const key = student.studentId + '|' + job.subjectName;
@@ -11797,21 +11775,24 @@ document.getElementById('markbook-new-save')
 
           delete state.values[key];
         });
-
-        saveNext(index + 1);
-
-      }, function(error) {
-
-        finishSaving(
-          'Saving stopped: ' + error.message +
-          '. Already saved — New: ' + savedCount +
-          ', Updated: ' + updatedCount
-        );
-
       });
-    }
 
-    saveNext(0);
+      button.disabled = false;
+      button.textContent = 'Save Progress';
+
+      message.textContent =
+        'Progress saved successfully! New: ' +
+        savedCount + ', Updated: ' + updatedCount;
+
+    }, function(error) {
+
+      button.disabled = false;
+      button.textContent = 'Save Progress';
+
+      message.textContent =
+        'Saving failed: ' + error.message;
+
+    });
   });
 
 </script>
