@@ -8446,9 +8446,11 @@ function renderStudents() {
         '</td><td><span class="pill ' +
         (s.Status === 'Inactive' ? 'Absent' : 'Active') +
         '">' + esc(s.Status || 'Active') +
-        '</span></td><td><button class="btn" data-act="edit-student" data-id="' +
-        esc(String(s.StudentID || '')) +
-        '">Edit</button></td></tr>'
+        '</span></td><td><button class="btn" data-act="' +
+      (view === 'dropbox' ? 'issue-tc' : 'edit-student') +
+      '" data-id="' + esc(String(s.StudentID || '')) +
+      '">' + (view === 'dropbox' ? 'Issue TC' : 'Edit') +
+      '</button></td></tr>'
       ).join('')
     : '<tr><td colspan="6" class="empty">No students found.</td></tr>';
 }
@@ -9424,7 +9426,38 @@ if (!schoolDeskProfileHistory) {
     openStudentActivity(studentId);
     return;
   }
+    const issueTCBtn = e.target.closest('[data-act="issue-tc"]');
 
+  if (issueTCBtn) {
+    const studentId = issueTCBtn.dataset.id;
+
+    const student = (state.students || []).find(s =>
+      String(s.StudentID) === String(studentId)
+    );
+
+    if (!student) {
+      toast('Student not found. Please refresh.');
+      return;
+    }
+
+    showPage('tc');
+
+    const tcSelect = document.getElementById('tc-student');
+
+    if (!tcSelect) {
+      toast('TC student selector not found.');
+      return;
+    }
+
+    tcSelect.value = String(student.StudentID);
+
+    document.getElementById('tc-student-search').value =
+      student.Name + ' — ' + student.Class;
+
+    fillTCStudentDetails();
+
+    return;
+  }
   const btn = e.target.closest('[data-act="edit-student"]');
   if (!btn) return;
 
