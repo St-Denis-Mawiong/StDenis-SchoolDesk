@@ -5809,10 +5809,6 @@ header .profile small {
 </div>
 <!-- NEW MULTI-SUBJECT MARK ENTRY -->
 <div id="markbook-new-entry" class="hidden">
-
-  <h3>Enter New Marks</h3>
-  <p>Enter marks for all assigned subjects in one session.</p>
-
   <label for="markbook-new-year">Academic Year</label>
   <input
     type="text"
@@ -5835,10 +5831,9 @@ header .profile small {
   </button>
 
   <div id="markbook-new-workspace" class="hidden">
-
-    <div id="markbook-new-progress"></div>
-
-    <div id="markbook-new-student"></div>
+  <div id="markbook-new-progress"></div>
+  <div id="markbook-new-search-wrapper"></div>
+  <div id="markbook-new-student"></div>
 
     <div id="markbook-new-navigation">
       <button type="button" id="markbook-new-previous">
@@ -11900,11 +11895,8 @@ document.getElementById('markbook-new-load')
 
 // Render one student and all eligible subjects
 function renderNewEntryStudent(index) {
-
   const state = window.markbookNewEntryState;
-
   if (!state) return;
-
   const students = state.data.students;
 
   if (index < 0 || index >= students.length) return;
@@ -11915,7 +11907,109 @@ function renderNewEntryStudent(index) {
 
   const studentContainer =
     document.getElementById('markbook-new-student');
+const studentSearchWrapper =
+  document.getElementById('markbook-new-search-wrapper');
 
+studentSearchWrapper.style.position = 'relative';
+
+let studentSelect =
+  studentSearchWrapper.querySelector('input');
+
+let studentSuggestions =
+  studentSearchWrapper.querySelector('.markbook-new-suggestions');
+
+if (!studentSelect) {
+  studentSelect = document.createElement('input');
+  studentSelect.type = 'search';
+  studentSelect.placeholder = 'Search student...';
+  studentSelect.style.width = '100%';
+  studentSelect.style.minWidth = '0';
+  studentSelect.style.boxSizing = 'border-box';
+  studentSelect.style.padding = '6px 9px';
+  studentSelect.style.minHeight = '32px';
+  studentSelect.style.fontSize = '13px';
+
+  studentSearchWrapper.appendChild(studentSelect);
+}
+
+if (!studentSuggestions) {
+  studentSuggestions = document.createElement('div');
+  studentSuggestions.className = 'markbook-new-suggestions';
+  studentSuggestions.style.display = 'none';
+  studentSuggestions.style.position = 'absolute';
+  studentSuggestions.style.top = '100%';
+  studentSuggestions.style.left = '0';
+  studentSuggestions.style.right = '0';
+  studentSuggestions.style.maxHeight = '220px';
+  studentSuggestions.style.overflowY = 'auto';
+  studentSuggestions.style.background = '#ffffff';
+  studentSuggestions.style.border = '1px solid #ccc';
+  studentSuggestions.style.borderRadius = '8px';
+  studentSuggestions.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+  studentSuggestions.style.zIndex = '999';
+
+  studentSearchWrapper.appendChild(studentSuggestions);
+}
+function showNewEntrySuggestions(searchText) {
+
+  studentSuggestions.innerHTML = '';
+
+  const query = searchText.trim().toLowerCase();
+  const students = window.markbookNewEntryState.data.students;
+
+  const matches = students
+    .map(function(student, index) {
+      return { student: student, index: index };
+    })
+    .filter(function(item) {
+      const name = item.student.studentName.toLowerCase();
+      const roll = String(item.student.rollNo || item.index + 1);
+
+      return name.includes(query) || roll.includes(query);
+    });
+
+  if (matches.length === 0) {
+    const empty = document.createElement('div');
+    empty.textContent = 'No student found';
+    empty.style.padding = '10px';
+    empty.style.color = '#777';
+    studentSuggestions.appendChild(empty);
+  }
+
+  matches.forEach(function(item) {
+
+    const option = document.createElement('div');
+
+    option.textContent = item.student.studentName;
+    option.style.padding = '10px';
+    option.style.cursor = 'pointer';
+    option.style.borderBottom = '1px solid #eee';
+    option.style.fontSize = '13px';
+
+    option.addEventListener('click', function() {
+      studentSuggestions.style.display = 'none';
+      studentSelect.value = '';
+      renderNewEntryStudent(item.index);
+    });
+
+    studentSuggestions.appendChild(option);
+  });
+
+  studentSuggestions.style.display = 'block';
+}
+
+if (!studentSelect.dataset.searchEventsAttached) {
+
+  studentSelect.addEventListener('input', function() {
+    showNewEntrySuggestions(this.value);
+  });
+
+  studentSelect.addEventListener('focus', function() {
+    showNewEntrySuggestions(this.value);
+  });
+
+  studentSelect.dataset.searchEventsAttached = 'true';
+}
   const progress =
     document.getElementById('markbook-new-progress');
 
