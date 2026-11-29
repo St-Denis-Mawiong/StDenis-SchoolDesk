@@ -6982,20 +6982,21 @@ async function preloadStudentPhotos() {
       const photoId = getStudentPhotoId(photoURL);
 
       try {
-        let saved = null;
+       let saved = null;
 
-      try {
-      saved = await getSavedStudentPhoto(photoId);
-      } catch (error) {
-      console.warn('Could not read photo cache:', photoId, error);
-      }
+try {
+  saved = await getSavedStudentPhoto(photoId);
+} catch (error) {
+  console.warn('Could not read photo cache:', photoId, error);
+}
 
-    if (saved && saved.photoURL === photoURL && saved.dataUrl) {
-     window.schoolDeskPhotoCache =
+if (saved && saved.photoURL === photoURL && saved.dataUrl) {
+  window.schoolDeskPhotoCache =
     window.schoolDeskPhotoCache || {};
 
-    window.schoolDeskPhotoCache[photoId] = saved.dataUrl;
-    continue;
+  window.schoolDeskPhotoCache[photoId] = saved.dataUrl;
+  continue;
+}
       }
 
         await new Promise(resolve => {
