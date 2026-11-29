@@ -8446,11 +8446,19 @@ function renderStudents() {
         '</td><td><span class="pill ' +
         (s.Status === 'Inactive' ? 'Absent' : 'Active') +
         '">' + esc(s.Status || 'Active') +
-        '</span></td><td><button class="btn" data-act="' +
-      (view === 'dropbox' ? 'issue-tc' : 'edit-student') +
-      '" data-id="' + esc(String(s.StudentID || '')) +
-      '">' + (view === 'dropbox' ? 'Issue TC' : 'Edit') +
-      '</button></td></tr>'
+     '</span></td><td><div style="display:flex;flex-direction:column;gap:6px;">' +
+(view === 'dropbox'
+  ? '<button class="btn" data-act="issue-tc" data-id="' +
+    esc(String(s.StudentID || '')) +
+    '">Issue TC</button>'
+  : '<button class="btn" data-act="edit-student" data-id="' +
+    esc(String(s.StudentID || '')) +
+    '">Edit</button>' +
+    '<button class="btn" data-act="move-to-dropbox" data-id="' +
+    esc(String(s.StudentID || '')) +
+    '">Move to Dropbox</button>'
+) +
+'</div></td></tr>'
       ).join('')
     : '<tr><td colspan="6" class="empty">No students found.</td></tr>';
 }
@@ -9426,6 +9434,40 @@ if (!schoolDeskProfileHistory) {
     openStudentActivity(studentId);
     return;
   }
+    
+  const moveDropboxBtn = e.target.closest('[data-act="move-to-dropbox"]');
+
+  if (moveDropboxBtn) {
+    const studentId = moveDropboxBtn.dataset.id;
+
+    const student = (state.students || []).find(s =>
+      String(s.StudentID) === String(studentId)
+    );
+
+    if (!student) {
+      toast('Student not found. Please refresh.');
+      return;
+    }
+
+    callServer('moveStudentToDropbox', [studentId], function(result) {
+      if (!result || !result.success) {
+        toast('Could not move student to Dropbox.');
+        return;
+      }
+
+      student.StudentLocation = 'Dropbox';
+
+      renderStudents();
+      renderDashboard();
+
+      toast('Student moved to Dropbox successfully.');
+    }, function(error) {
+      toast(error.message || 'Could not move student to Dropbox.');
+    });
+
+    return;
+  }
+
     const issueTCBtn = e.target.closest('[data-act="issue-tc"]');
 
   if (issueTCBtn) {
