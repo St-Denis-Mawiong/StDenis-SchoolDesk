@@ -5388,7 +5388,7 @@ header .profile small {
         </button>
 
         <button class="quick dash-quick dash-quick-attendance"
-                onclick="showPage('reports')">
+                onclick="showPage('attendance')">
           <span class="qico">✓</span>
           <strong>Shim Attendance</strong>
           <small>Mark attendance mynta ka sngi</small>
@@ -5422,8 +5422,8 @@ header .profile small {
           <p>A quick look at attendance activity.</p>
         </div>
         <button class="btn dash-view-all"
-                onclick="showPage('attendance')">
-          Pyni lut <span aria-hidden="true">→</span>
+        onclick="showPage('reports'); document.getElementById('report-rows').closest('.panel').scrollIntoView({ behavior: 'smooth', block: 'start' });">
+        Pyni lut <span aria-hidden="true">→</span>
         </button>
       </div>
 
