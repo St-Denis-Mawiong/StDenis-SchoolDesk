@@ -7893,13 +7893,17 @@ refreshData();
   function renderDashboard() {
     const date = today();
     const todays = state.attendance.filter(a=>a.Date===date);
-    $('stat-students').textContent = state.students.length;
+   const currentStudents = state.students.filter(s =>
+  String(s.Class || '').trim().toLowerCase() !== 'completed'
+);
 
-const boys = state.students.filter(s =>
+$('stat-students').textContent = currentStudents.length;
+
+const boys = currentStudents.filter(s =>
   String(s.Gender || '').trim().toLowerCase() === 'male'
 ).length;
 
-const girls = state.students.filter(s =>
+const girls = currentStudents.filter(s =>
   String(s.Gender || '').trim().toLowerCase() === 'female'
 ).length;
 
