@@ -11369,6 +11369,14 @@ document.getElementById('markbook-open-existing')
     document.getElementById('markbook-selection')
       .classList.remove('hidden');
 
+    // Automatically refresh the existing Markbook.
+    const year = document.getElementById('markbook-view-year').value.trim();
+    const selectedClass = document.getElementById('markbook-view-class').value;
+
+    if (year && selectedClass) {
+      document.getElementById('markbook-view-load').click();
+    }
+
   });
     
 /* =========================================
