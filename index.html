@@ -8387,11 +8387,12 @@ setTimeout(() => {
 function renderStudents() {
   const q = ($('student-search')?.value || '').toLowerCase();
 
-  const filtered = state.students.filter(s =>
-    String(s.Status || 'Active').toLowerCase() === 'active' &&
-    [s.Name, s.StudentID, s.Class, s.Guardian]
-      .some(v => String(v || '').toLowerCase().includes(q))
-  );
+ const filtered = state.students.filter(s =>
+  String(s.Status || 'Active').toLowerCase() === 'active' &&
+  String(s.Class || '').trim().toLowerCase() !== 'completed' &&
+  [s.Name, s.StudentID, s.Class, s.Guardian]
+    .some(v => String(v || '').toLowerCase().includes(q))
+);
 
   $('student-count').textContent = filtered.length + ' students';
 
