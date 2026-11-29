@@ -11052,11 +11052,12 @@ studentCard.appendChild(resultGrid);
     editPanel.style.marginTop = '10px';
 
     subjectCard.appendChild(editPanel);
-    const examGrid = document.createElement('div');
+   const examGrid = document.createElement('div');
     examGrid.style.display = 'grid';
     examGrid.style.gridTemplateColumns =
-      'repeat(2, minmax(0, 1fr))';
-    examGrid.style.gap = '8px';
+    'repeat(4, minmax(0, 1fr))';
+    examGrid.style.gap = '6px';
+    examGrid.style.width = '100%';
 
     const exams = [
       { name: 'Unit Test 1', label: 'UT1 /20' },
@@ -11249,7 +11250,9 @@ callServer('saveMarkbookMarks', [payload], function(result) {
     exams.forEach(function(exam) {
 
       const examBox = document.createElement('div');
-      examBox.style.padding = '10px';
+      examBox.style.padding = '7px 3px';
+      examBox.style.minWidth = '0';
+      examBox.style.boxSizing = 'border-box';
       examBox.style.background = '#f1f3f1';
       examBox.style.borderRadius = '7px';
 
@@ -11271,7 +11274,10 @@ callServer('saveMarkbookMarks', [payload], function(result) {
       label.textContent = isMinor
         ? exam.name
         : exam.label;
-
+      label.style.display = 'block';
+      label.style.fontSize = '9px';
+      label.style.textAlign = 'center';
+      label.style.whiteSpace = 'nowrap';
       const value = document.createElement('h3');
 
       if (!saved) {
@@ -11288,7 +11294,8 @@ callServer('saveMarkbookMarks', [payload], function(result) {
       }
 
       value.style.margin = '5px 0 0 0';
-
+      value.style.fontSize = '18px';
+      value.style.textAlign = 'center';
       examBox.appendChild(label);
       examBox.appendChild(value);
 
