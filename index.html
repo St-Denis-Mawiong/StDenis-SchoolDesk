@@ -11459,8 +11459,10 @@ studentCard.appendChild(resultGrid);
     subjectCard.appendChild(editPanel);
    const examGrid = document.createElement('div');
     examGrid.style.display = 'grid';
-    examGrid.style.gridTemplateColumns =
-    'repeat(4, minmax(0, 1fr))';
+   examGrid.style.gridTemplateColumns =
+    subject.subjectType === 'Minor'
+    ? 'repeat(2, minmax(0, 1fr))'
+    : 'repeat(4, minmax(0, 1fr))';
     examGrid.style.gap = '6px';
     examGrid.style.width = '100%';
 
