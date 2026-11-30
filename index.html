@@ -5242,6 +5242,16 @@ header .profile small {
   display: block;
   margin-top: 16px;
 }
+  #page-markbooks #markbook-new-sticky-controls {
+  position: sticky;
+  bottom: 10px;
+  z-index: 50;
+  background: #fff;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.12);
+}
   </style>
 </head>
 <body>
@@ -5835,25 +5845,25 @@ header .profile small {
   <div id="markbook-new-search-wrapper"></div>
   <div id="markbook-new-student"></div>
 
-    <div id="markbook-new-navigation">
-      <button type="button" id="markbook-new-previous">
-        Previous
-      </button>
+ <div id="markbook-new-sticky-controls">
 
-      <button type="button" id="markbook-new-next">
-        Next
-      </button>
-    </div>
-
-    <button type="button" id="markbook-new-save">
-      Save Progress
+  <div id="markbook-new-navigation">
+    <button type="button" id="markbook-new-previous">
+      Previous
     </button>
 
-    <p id="markbook-new-message"></p>
-
+    <button type="button" id="markbook-new-next">
+      Next
+    </button>
   </div>
 
+  <button type="button" id="markbook-new-save">
+    Save Progress
+  </button>
+
 </div>
+
+<p id="markbook-new-message"></p>
 <!-- END NEW MULTI-SUBJECT MARK ENTRY -->
 
 <div id="markbook-selection" class="hidden">
