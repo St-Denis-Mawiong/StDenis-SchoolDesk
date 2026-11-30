@@ -10529,6 +10529,45 @@ if (!schoolDeskProfileHistory) {
 };
 </script>
   <script>
+    // MARKBOOK INTERNAL BACK NAVIGATION
+
+window.markbookScreenHistory = ['login'];
+
+window.markbookPushScreen = function(screen) {
+  const history = window.markbookScreenHistory;
+
+  if (history[history.length - 1] !== screen) {
+    history.push(screen);
+  }
+};
+
+window.markbookHandleBack = function() {
+  const history = window.markbookScreenHistory;
+
+  if (history.length <= 1) {
+    return false;
+  }
+
+  const leaving = history.pop();
+  const previous = history[history.length - 1];
+
+  if (leaving === 'entry') {
+    document.getElementById('markbook-student-list').innerHTML = '';
+    document.getElementById('markbook-save-btn').classList.add('hidden');
+    document.getElementById('markbook-save-message').textContent = '';
+  }
+
+  if (leaving === 'view') {
+    document.getElementById('markbook-register-display').innerHTML = '';
+  }
+
+  if (previous === 'login') {
+    document.getElementById('markbook-dashboard').classList.add('hidden');
+    document.getElementById('markbook-login').classList.remove('hidden');
+  }
+
+  return true;
+};
 // MARKBOOKS - TEACHER LOGIN
 
 document.getElementById('markbook-login-btn').addEventListener('click', function() {
