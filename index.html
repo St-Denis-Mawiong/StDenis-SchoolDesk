@@ -12158,9 +12158,9 @@ if (!studentSelect.dataset.searchEventsAttached) {
 
   document.getElementById('markbook-new-message').textContent = '';
 
-heading.scrollIntoView({
-  behavior: 'smooth',
-  block: 'start'
+window.scrollTo({
+  top: heading.getBoundingClientRect().top + window.scrollY - 10,
+  behavior: 'smooth'
 });
 
 }
