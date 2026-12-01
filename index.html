@@ -6843,7 +6843,97 @@ function initializeSchoolDeskPageHistory() {
 }
 
 initializeSchoolDeskPageHistory();
+  function sendMarkbookProgress(args, success, failure, quiet) {
+  const endpoint =
+    'https://script.google.com/macros/s/AKfycbxsYjpgS7Dz_MbUcN-tfhTtdClTI9XUuVlSaxSL_KYb7FZqKNd0JtuTsb6dhtuQKwt-/exec';
+
+  const requestId =
+    'markbook_' + Date.now() + '_' +
+    Math.floor(Math.random() * 1000000);
+
+  let finished = false;
+
+  const deadline = Date.now() + 120000;
+
+  function finish(error, result) {
+    if (finished) return;
+    finished = true;
+
+    if (error) {
+      if (!quiet) {
+        showMessage(error.message, true);
+        toast('Saving failed.');
+      }
+
+      if (failure) failure(error);
+      return;
+    }
+
+    if (success) success(result);
+  }
+
+  fetch(endpoint, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: {
+      'Content-Type': 'text/plain;charset=UTF-8'
+    },
+    body: JSON.stringify({
+      api: 'schoolDesk',
+      action: 'saveMarkbookProgress',
+      requestId: requestId,
+      args: args || []
+    })
+  }).catch(function(error) {
+    console.warn('Markbook POST connection warning:', error);
+  });
+
+  function checkStatus() {
+    if (finished) return;
+
+    if (Date.now() >= deadline) {
+      finish(new Error(
+        'Could not confirm the save. Please check the markbook before trying again.'
+      ));
+      return;
+    }
+
+    callServer(
+      'getMarkbookSaveStatus',
+      [requestId],
+      function(status) {
+        if (status.pending) {
+          setTimeout(checkStatus, 1000);
+          return;
+        }
+
+        const result = status.result;
+
+        if (!result || result.success === false) {
+          finish(new Error(
+            result && result.error
+              ? result.error
+              : 'Saving failed.'
+          ));
+          return;
+        }
+
+        finish(null, result);
+      },
+      function(error) {
+        finish(error);
+      },
+      true
+    );
+  }
+
+  checkStatus();
+}
  function callServer(fn, args, success, failure, quiet = false) {
+     if (fn === 'saveMarkbookProgress') {
+    sendMarkbookProgress(args, success, failure, quiet);
+    return;
+  }
    const requestStartedAt = Date.now();
   const endpoint = 'https://script.google.com/macros/s/AKfycbxsYjpgS7Dz_MbUcN-tfhTtdClTI9XUuVlSaxSL_KYb7FZqKNd0JtuTsb6dhtuQKwt-/exec';
 
