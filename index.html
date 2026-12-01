@@ -10531,7 +10531,7 @@ if (!schoolDeskProfileHistory) {
   <script>
   // MARKBOOK INTERNAL BACK NAVIGATION
 
-window.markbookScreenHistory = ['login'];
+window.markbookScreenHistory = ['dashboard'];
 
 window.markbookPushScreen = function(screen) {
   const history = window.markbookScreenHistory;
@@ -10629,8 +10629,7 @@ document.getElementById('markbook-login-btn').addEventListener('click', function
 
     document.getElementById('markbook-login').classList.add('hidden');
     document.getElementById('markbook-dashboard').classList.remove('hidden');
-    window.markbookPushScreen('dashboard');
-    document.getElementById('markbook-teacher-name').textContent =
+        document.getElementById('markbook-teacher-name').textContent =
       'Welcome, ' + result.teacher.teacherName;
 
     const container = document.getElementById('markbook-assignments');
