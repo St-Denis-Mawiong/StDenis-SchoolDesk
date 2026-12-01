@@ -1,7 +1,7 @@
 
 <!DOCTYPE html>
 <html>
-<head> 
+  <head> 
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#173b32">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -10529,7 +10529,7 @@ if (!schoolDeskProfileHistory) {
 };
 </script>
   <script>
-    // MARKBOOK INTERNAL BACK NAVIGATION
+  // MARKBOOK INTERNAL BACK NAVIGATION
 
 window.markbookScreenHistory = ['login'];
 
@@ -10549,21 +10549,53 @@ window.markbookHandleBack = function() {
   }
 
   const leaving = history.pop();
-  const previous = history[history.length - 1];
 
-  if (leaving === 'entry') {
-    document.getElementById('markbook-student-list').innerHTML = '';
-    document.getElementById('markbook-save-btn').classList.add('hidden');
-    document.getElementById('markbook-save-message').textContent = '';
+  if (leaving === 'new-workspace') {
+    document.getElementById('markbook-new-workspace')
+      .classList.add('hidden');
+  }
+
+  if (leaving === 'new-entry') {
+    document.getElementById('markbook-new-entry')
+      .classList.add('hidden');
+  }
+
+  if (leaving === 'existing') {
+    document.getElementById('markbook-selection')
+      .classList.add('hidden');
+    document.getElementById('markbook-register-display')
+      .innerHTML = '';
   }
 
   if (leaving === 'view') {
-    document.getElementById('markbook-register-display').innerHTML = '';
+    document.getElementById('markbook-register-display')
+      .innerHTML = '';
   }
 
+  const previous = history[history.length - 1];
+
   if (previous === 'login') {
-    document.getElementById('markbook-dashboard').classList.add('hidden');
-    document.getElementById('markbook-login').classList.remove('hidden');
+    document.getElementById('markbook-dashboard')
+      .classList.add('hidden');
+    document.getElementById('markbook-login')
+      .classList.remove('hidden');
+  }
+
+  if (previous === 'dashboard') {
+    document.getElementById('markbook-new-entry')
+      .classList.add('hidden');
+    document.getElementById('markbook-selection')
+      .classList.add('hidden');
+  }
+
+  if (previous === 'new-entry') {
+    document.getElementById('markbook-new-entry')
+      .classList.remove('hidden');
+  }
+
+  if (previous === 'existing') {
+    document.getElementById('markbook-selection')
+      .classList.remove('hidden');
   }
 
   return true;
@@ -10597,7 +10629,7 @@ document.getElementById('markbook-login-btn').addEventListener('click', function
 
     document.getElementById('markbook-login').classList.add('hidden');
     document.getElementById('markbook-dashboard').classList.remove('hidden');
-
+    window.markbookPushScreen('dashboard');
     document.getElementById('markbook-teacher-name').textContent =
       'Welcome, ' + result.teacher.teacherName;
 
@@ -11008,11 +11040,15 @@ document.getElementById('markbook-view-load')
       button.disabled = false;
       button.textContent = 'Load Markbook';
 
-      if (!data.success) {
-        container.textContent =
-          data.message || 'Unable to load markbook.';
-        return;
-      }
+     if (!data.success) {
+    container.textContent =
+    data.message || 'Unable to load markbook.';
+    return;
+    }
+
+window.markbookPushScreen('view');
+
+container.innerHTML = '';
 
       container.innerHTML = '';
 
@@ -11811,7 +11847,7 @@ document.getElementById('markbook-open-new-entry')
 
     document.getElementById('markbook-new-entry')
       .classList.remove('hidden');
-
+    window.markbookPushScreen('new-entry');
   });
 // Open existing Markbook interface
 document.getElementById('markbook-open-existing')
@@ -11822,7 +11858,7 @@ document.getElementById('markbook-open-existing')
 
     document.getElementById('markbook-selection')
       .classList.remove('hidden');
-
+    window.markbookPushScreen('existing');
     // Automatically refresh the existing Markbook.
     const year = document.getElementById('markbook-view-year').value.trim();
     const selectedClass = document.getElementById('markbook-view-class').value;
@@ -11933,7 +11969,7 @@ document.getElementById('markbook-new-load')
       window.markbookNewEntryIndex = 0;
 
       workspace.classList.remove('hidden');
-
+      window.markbookPushScreen('new-workspace');
       renderNewEntryStudent(0);
 
     }, function(error) {
