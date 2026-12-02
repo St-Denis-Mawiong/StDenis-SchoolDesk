@@ -6880,7 +6880,11 @@ initializeSchoolDeskPageHistory();
       : 'No backend timing data returned');
     console.log('Frontend elapsed (POST + status polling):',
       (Date.now() - requestStartedAt) + ' ms');
-    console.log('Records saved:', result && result.savedCount);
+    console.log('Records inserted:', result && result.savedCount);
+    console.log('Records updated:', result && result.updatedCount);
+    console.log('Total processed:',
+      (Number(result && result.savedCount) || 0) +
+      (Number(result && result.updatedCount) || 0));
     console.groupEnd();
 
     if (success) success(result);
