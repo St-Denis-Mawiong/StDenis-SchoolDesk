@@ -2496,10 +2496,16 @@ timings.total = Date.now() - startTime;
 }
 
 function saveMarkbookProgress(data) {
+  const saveStartedAt = Date.now();
+  let lockWaitMs = 0;
+  let readMs = 0;
+  let writeMs = 0;
   const lock = LockService.getScriptLock();
 
   try {
+    const lockStartedAt = Date.now();
     lock.waitLock(10000);
+    lockWaitMs = Date.now() - lockStartedAt;
 
     const ss = SpreadsheetApp.openById(
       PropertiesService.getScriptProperties()
@@ -2541,6 +2547,8 @@ function saveMarkbookProgress(data) {
     const normalise = function(value) {
       return String(value || '').trim().toUpperCase();
     };
+
+    const readStartedAt = Date.now();
 
     const teacherData = teachersSheet.getDataRange().getDisplayValues();
     const assignmentData = assignmentsSheet.getDataRange().getDisplayValues();
@@ -2600,8 +2608,11 @@ function saveMarkbookProgress(data) {
       if (id) studentMap.set(id, row);
     });
 
+    // Read MarkbookMarks once. Reuse the first row for its column map.
     const markData = marksSheet.getDataRange().getValues();
-    const mc = headers(marksSheet.getDataRange().getDisplayValues());
+    const mc = headers(markData);
+
+    readMs = Date.now() - readStartedAt;
 
     const requiredHeaders = [
       'MarkID', 'AcademicYear', 'Examination', 'Class',
@@ -2769,6 +2780,8 @@ function saveMarkbookProgress(data) {
       });
     });
 
+    const writeStartedAt = Date.now();
+
     // Append all new records together.
     const newRecords = rowsToWrite.filter(function(item) {
       return !item.rowNumber;
@@ -2821,17 +2834,31 @@ function saveMarkbookProgress(data) {
       ).setValues(batch);
     }
 
+    writeMs = Date.now() - writeStartedAt;
+
     return {
       success: true,
       message: 'Markbook progress saved successfully.',
       savedCount: savedCount,
-      updatedCount: updatedCount
+      updatedCount: updatedCount,
+      timings: {
+        lockWaitMs: lockWaitMs,
+        readMs: readMs,
+        writeMs: writeMs,
+        totalMs: Date.now() - saveStartedAt
+      }
     };
 
    } catch (error) {
     return {
       success: false,
       error: error.message,
+      timings: {
+        lockWaitMs: lockWaitMs,
+        readMs: readMs,
+        writeMs: writeMs,
+        totalMs: Date.now() - saveStartedAt
+      },
       message: error.message
     };
   } finally {
