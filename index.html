@@ -6886,6 +6886,8 @@ initializeSchoolDeskPageHistory();
     if (success) success(result);
   }
 
+  // Wait for doPost to finish before checking its cached result.
+  // The no-cors response is opaque, but fetch resolves after the POST completes.
   fetch(endpoint, {
     method: 'POST',
     mode: 'no-cors',
@@ -6898,8 +6900,12 @@ initializeSchoolDeskPageHistory();
       requestId: requestId,
       args: args || []
     })
+  }).then(function() {
+    checkStatus();
   }).catch(function(error) {
     console.warn('Markbook POST connection warning:', error);
+    // The save may have reached Apps Script even if its response was lost.
+    checkStatus();
   });
 
   function checkStatus() {
