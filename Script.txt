@@ -2499,7 +2499,10 @@ function saveMarkbookProgress(data) {
   const saveStartedAt = Date.now();
   let lockWaitMs = 0;
   let readMs = 0;
+  let metadataReadMs = 0;
+  let markbookReadMs = 0;
   let writeMs = 0;
+  const cacheHits = {};
   const lock = LockService.getScriptLock();
 
   try {
@@ -2549,13 +2552,45 @@ function saveMarkbookProgress(data) {
     };
 
     const readStartedAt = Date.now();
+    const referenceCache = CacheService.getScriptCache();
 
-    const teacherData = teachersSheet.getDataRange().getDisplayValues();
-    const assignmentData = assignmentsSheet.getDataRange().getDisplayValues();
-    const classTeacherData = classTeacherSheet.getDataRange().getDisplayValues();
-    const subjectData = subjectsSheet.getDataRange().getDisplayValues();
-    const studentData = studentsSheet.getDataRange().getDisplayValues();
-    const settingsData = settingsSheet.getDataRange().getDisplayValues();
+    // These reference sheets change infrequently. Cache them briefly so
+    // consecutive mark saves do not reread the same data from Google Sheets.
+    // Cache misses/evictions and oversized cache entries safely fall back
+    // to reading the live sheet.
+    const readReferenceSheet = function(sheet, name) {
+      const cacheKey = 'markbook_ref_v1_' + name;
+      const cached = referenceCache.get(cacheKey);
+
+      if (cached) {
+        try {
+          cacheHits[name] = true;
+          return JSON.parse(cached);
+        } catch (cacheError) {
+          referenceCache.remove(cacheKey);
+        }
+      }
+
+      cacheHits[name] = false;
+      const values = sheet.getDataRange().getDisplayValues();
+
+      try {
+        referenceCache.put(cacheKey, JSON.stringify(values), 10);
+      } catch (cacheError) {
+        // Cache limits must never prevent a mark save.
+      }
+
+      return values;
+    };
+
+    const teacherData = readReferenceSheet(teachersSheet, 'Teachers');
+    const assignmentData = readReferenceSheet(assignmentsSheet, 'TeacherAssignments');
+    const classTeacherData = readReferenceSheet(classTeacherSheet, 'ClassTeacherAssignments');
+    const subjectData = readReferenceSheet(subjectsSheet, 'MarkbookSubjects');
+    const studentData = readReferenceSheet(studentsSheet, 'Students');
+    const settingsData = readReferenceSheet(settingsSheet, 'AcademicSettings');
+
+    metadataReadMs = Date.now() - readStartedAt;
 
     const tc = headers(teacherData);
     const ac = headers(assignmentData);
@@ -2609,10 +2644,11 @@ function saveMarkbookProgress(data) {
     });
 
     // Read MarkbookMarks once. Reuse the first row for its column map.
+    const markbookReadStartedAt = Date.now();
     const markData = marksSheet.getDataRange().getValues();
     const mc = headers(markData);
-
-    readMs = Date.now() - readStartedAt;
+    markbookReadMs = Date.now() - markbookReadStartedAt;
+    readMs = metadataReadMs + markbookReadMs;
 
     const requiredHeaders = [
       'MarkID', 'AcademicYear', 'Examination', 'Class',
@@ -2844,6 +2880,9 @@ function saveMarkbookProgress(data) {
       timings: {
         lockWaitMs: lockWaitMs,
         readMs: readMs,
+        metadataReadMs: metadataReadMs,
+        markbookReadMs: markbookReadMs,
+        cacheHits: cacheHits,
         writeMs: writeMs,
         totalMs: Date.now() - saveStartedAt
       }
