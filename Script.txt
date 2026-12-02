@@ -2895,6 +2895,9 @@ function saveMarkbookProgress(data) {
       timings: {
         lockWaitMs: lockWaitMs,
         readMs: readMs,
+        metadataReadMs: metadataReadMs,
+        markbookReadMs: markbookReadMs,
+        cacheHits: cacheHits,
         writeMs: writeMs,
         totalMs: Date.now() - saveStartedAt
       },
