@@ -6385,12 +6385,28 @@ const state = {
     clearTimeout(window.toastTimer);
     window.toastTimer = setTimeout(()=>$('toast').classList.add('hidden'),3500);
   }
+  let globalMessageErrorVersion = 0;
+
   function showMessage(msg, error) {
     $('message').textContent = msg;
     $('message').classList.toggle('error',!!error);
     $('message').classList.remove('hidden');
+
+    if (error) globalMessageErrorVersion++;
   }
+
   function clearMessage() { $('message').classList.add('hidden'); }
+
+  function clearPreviousErrorAfterSuccess(errorVersionAtRequestStart) {
+    const message = $('message');
+
+    if (
+      message.classList.contains('error') &&
+      globalMessageErrorVersion === errorVersionAtRequestStart
+    ) {
+      clearMessage();
+    }
+  }
   
 function openStudentActivity(studentId) {
   const student = state.students.find(
@@ -6956,7 +6972,9 @@ initializeSchoolDeskPageHistory();
     sendMarkbookProgress(args, success, failure, quiet);
     return;
   }
-   const requestStartedAt = Date.now();
+
+  const errorVersionAtRequestStart = globalMessageErrorVersion;
+  const requestStartedAt = Date.now();
   const endpoint = 'https://script.google.com/macros/s/AKfycbxsYjpgS7Dz_MbUcN-tfhTtdClTI9XUuVlSaxSL_KYb7FZqKNd0JtuTsb6dhtuQKwt-/exec';
 
   const callbackName =
@@ -7014,6 +7032,8 @@ script.remove();
     if (failure) failure(err);
     return;
   }
+
+  clearPreviousErrorAfterSuccess(errorVersionAtRequestStart);
 
   if (success) success(result);
 };
