@@ -6852,6 +6852,7 @@ initializeSchoolDeskPageHistory();
     Math.floor(Math.random() * 1000000);
 
   let finished = false;
+  const requestStartedAt = Date.now();
 
   const deadline = Date.now() + 120000;
 
@@ -6860,6 +6861,10 @@ initializeSchoolDeskPageHistory();
     finished = true;
 
     if (error) {
+      console.group('[SchoolDesk] Markbook save timing');
+      console.error('Save failed:', error.message);
+      console.log('Frontend elapsed:', (Date.now() - requestStartedAt) + ' ms');
+      console.groupEnd();
       if (!quiet) {
         showMessage(error.message, true);
         toast('Saving failed.');
@@ -6868,6 +6873,15 @@ initializeSchoolDeskPageHistory();
       if (failure) failure(error);
       return;
     }
+
+    console.group('[SchoolDesk] Markbook save timing');
+    console.log('Backend timings:', result && result.timings
+      ? result.timings
+      : 'No backend timing data returned');
+    console.log('Frontend elapsed (POST + status polling):',
+      (Date.now() - requestStartedAt) + ' ms');
+    console.log('Records saved:', result && result.savedCount);
+    console.groupEnd();
 
     if (success) success(result);
   }
