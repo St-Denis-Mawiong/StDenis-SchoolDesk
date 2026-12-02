@@ -12551,20 +12551,6 @@ function flushMarkbookPending(manual) {
 document.getElementById('markbook-new-save')
   .addEventListener('click', function() {
     flushMarkbookPending(true);
-  });d successfully! New: ' +
-        savedCount + ', Updated: ' + updatedCount;
-
-    }, function(error) {
-
-      button.disabled = false;
-      button.textContent = 'Save Progress';
-
-      message.textContent =
-        'Saving failed: ' + error.message;
-
-    });
-  });
-
-</script>
+  });</script>
  </body>
 </html>
