@@ -12052,7 +12052,12 @@ document.getElementById('markbook-new-load')
         className: selectedClass,
         examination: selectedExam,
         subjects: eligibleSubjects,
-        values: {}
+        values: {},
+        dirty: {},
+        revisions: {},
+        saveTimer: null,
+        saving: false,
+        flushRequested: false
       };
 
       window.markbookNewEntryIndex = 0;
@@ -12315,6 +12320,9 @@ if (!studentSelect.dataset.searchEventsAttached) {
 
     function rememberValue() {
       state.values[key] = field.value;
+      state.revisions[key] = (state.revisions[key] || 0) + 1;
+      state.dirty[key] = state.revisions[key];
+      scheduleMarkbookAutosave();
     }
 
     field.addEventListener('input', rememberValue);
@@ -12341,160 +12349,204 @@ window.scrollTo({
 document.getElementById('markbook-new-previous')
   .addEventListener('click', function() {
 
-    renderNewEntryStudent(
-      window.markbookNewEntryIndex - 1
-    );
+   // Autosave pending mark changes in the background.
+function scheduleMarkbookAutosave() {
+  const state = window.markbookNewEntryState;
+  if (!state) return;
 
-  });
+  if (state.saveTimer) clearTimeout(state.saveTimer);
 
+  state.saveTimer = setTimeout(function() {
+    state.saveTimer = null;
+    flushMarkbookPending(false);
+  }, 900);
+}
 
-// Next student
-document.getElementById('markbook-new-next')
-  .addEventListener('click', function() {
+// Save only changed, non-blank fields. A revision check protects edits
+// made while an earlier request is still being processed.
+function flushMarkbookPending(manual) {
+  const state = window.markbookNewEntryState;
+  if (!state) return;
 
-    renderNewEntryStudent(
-      window.markbookNewEntryIndex + 1
-    );
-  });
+  const button = document.getElementById('markbook-new-save');
+  const message = document.getElementById('markbook-new-message');
 
+  if (state.saveTimer) {
+    clearTimeout(state.saveTimer);
+    state.saveTimer = null;
+  }
 
-// Save Progress - New Multi-Subject Mark Entry
-document.getElementById('markbook-new-save')
-  .addEventListener('click', function() {
+  if (state.saving) {
+    if (manual) state.flushRequested = true;
+    return;
+  }
 
-    const button = this;
-    const message = document.getElementById('markbook-new-message');
-    const state = window.markbookNewEntryState;
+  const pending = {};
+  const jobsBySubject = {};
 
-    if (!state) return;
+  Object.keys(state.dirty).forEach(function(key) {
+    const value = state.values[key];
+    const revision = state.dirty[key];
 
-    const saveJobs = [];
-
-    // Prepare all subjects for one batch request.
-    for (const subject of state.subjects) {
-
-      const isMinor =
-        String(subject.subjectType).trim().toUpperCase() === 'MINOR';
-
-      const studentsToSave = [];
-
-      for (const student of state.data.students) {
-
-        const key = student.studentId + '|' + subject.subjectName;
-        const value = state.values[key];
-
-        // Ignore untouched or blank fields.
-        if (value === undefined || String(value).trim() === '') {
-          continue;
-        }
-
-        const studentData = {
-          studentId: student.studentId,
-          studentName: student.studentName,
-          rollNo: student.rollNo
-        };
-
-        if (isMinor) {
-
-          const grade = String(value).trim().toUpperCase();
-
-          if (!['A', 'B', 'C', 'D'].includes(grade)) {
-            message.textContent =
-              'Invalid grade for ' + student.studentName;
-            return;
-          }
-
-          studentData.grade = grade;
-
-        } else {
-
-          const marks = Number(value);
-          const maxMarks =
-            state.examination === 'Unit Test 1' ||
-            state.examination === 'Unit Test 2' ? 20 : 80;
-
-          if (!Number.isInteger(marks) ||
-              marks < 0 || marks > maxMarks) {
-
-            message.textContent =
-              'Invalid marks for ' + student.studentName +
-              ' in ' + subject.subjectName;
-            return;
-          }
-
-          studentData.marks = marks;
-        }
-
-        studentsToSave.push(studentData);
-      }
-
-      if (studentsToSave.length > 0) {
-        saveJobs.push({
-          subjectName: subject.subjectName,
-          students: studentsToSave
-        });
-      }
-    }
-
-    if (saveJobs.length === 0) {
-      message.textContent = 'No new marks to save.';
+    // Preserve the existing rule: blank fields are not sent to the server.
+    if (value === undefined || String(value).trim() === '') {
+      delete state.dirty[key];
       return;
     }
 
-    button.disabled = true;
-    button.textContent = 'Saving...';
-    message.textContent = 'Saving all subjects...';
+    const parts = key.split('|');
+    const studentId = parts.shift();
+    const subjectName = parts.join('|');
 
-    // Send ALL subjects in ONE server request.
-    const payload = {
-      academicYear: state.academicYear,
-      teacherId: window.markbookTeacher.teacherId,
-      className: state.className,
-      examination: state.examination,
-      subjects: saveJobs
+    const student = state.data.students.find(function(item) {
+      return String(item.studentId) === String(studentId);
+    });
+
+    const subject = state.subjects.find(function(item) {
+      return item.subjectName === subjectName;
+    });
+
+    if (!student || !subject) return;
+
+    const isMinor =
+      String(subject.subjectType).trim().toUpperCase() === 'MINOR';
+
+    const studentData = {
+      studentId: student.studentId,
+      studentName: student.studentName,
+      rollNo: student.rollNo
     };
 
-    callServer('saveMarkbookProgress', [payload], function(result) {
+    if (isMinor) {
+      const grade = String(value).trim().toUpperCase();
 
-      const savedCount = result.savedCount || 0;
-      const updatedCount = result.updatedCount || 0;
+      if (!['A', 'B', 'C', 'D'].includes(grade)) {
+        message.textContent =
+          'Invalid grade for ' + student.studentName;
+        return;
+      }
 
-      // Update local saved marks after successful batch saving.
-      saveJobs.forEach(function(job) {
+      studentData.grade = grade;
+    } else {
+      const marks = Number(value);
+      const maxMarks =
+        state.examination === 'Unit Test 1' ||
+        state.examination === 'Unit Test 2' ? 20 : 80;
 
-        job.students.forEach(function(student) {
+      if (!Number.isInteger(marks) ||
+          marks < 0 || marks > maxMarks) {
+        message.textContent =
+          'Invalid marks for ' + student.studentName +
+          ' in ' + subjectName;
+        return;
+      }
 
-          const key = student.studentId + '|' + job.subjectName;
+      studentData.marks = marks;
+    }
 
-          const existingIndex = state.data.marks.findIndex(function(mark) {
-            return String(mark.studentId) === String(student.studentId) &&
-              mark.subjectName === job.subjectName &&
-              mark.examination === state.examination;
-          });
+    if (!jobsBySubject[subjectName]) {
+      jobsBySubject[subjectName] = [];
+    }
 
-          const savedMark = {
-            studentId: student.studentId,
-            subjectName: job.subjectName,
-            examination: state.examination,
-            marks: student.marks ?? '',
-            grade: student.grade ?? ''
-          };
+    jobsBySubject[subjectName].push(studentData);
+    pending[key] = revision;
+  });
 
-          if (existingIndex >= 0) {
-            state.data.marks[existingIndex] = savedMark;
-          } else {
-            state.data.marks.push(savedMark);
-          }
+  const saveJobs = Object.keys(jobsBySubject).map(function(subjectName) {
+    return {
+      subjectName: subjectName,
+      students: jobsBySubject[subjectName]
+    };
+  });
 
-          delete state.values[key];
+  if (saveJobs.length === 0) {
+    if (manual) message.textContent = 'No unsaved changes.';
+    return;
+  }
+
+  state.saving = true;
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Saving...';
+  }
+  message.textContent = 'Saving changes...';
+
+  const payload = {
+    academicYear: state.academicYear,
+    teacherId: window.markbookTeacher.teacherId,
+    className: state.className,
+    examination: state.examination,
+    subjects: saveJobs
+  };
+
+  callServer('saveMarkbookProgress', [payload], function(result) {
+    saveJobs.forEach(function(job) {
+      job.students.forEach(function(student) {
+        const key = student.studentId + '|' + job.subjectName;
+        const existingIndex = state.data.marks.findIndex(function(mark) {
+          return String(mark.studentId) === String(student.studentId) &&
+            mark.subjectName === job.subjectName &&
+            mark.examination === state.examination;
         });
-      });
 
+        const savedMark = {
+          studentId: student.studentId,
+          subjectName: job.subjectName,
+          examination: state.examination,
+          marks: student.marks ?? '',
+          grade: student.grade ?? ''
+        };
+
+        if (existingIndex >= 0) {
+          state.data.marks[existingIndex] = savedMark;
+        } else {
+          state.data.marks.push(savedMark);
+        }
+
+        // Clear only the exact version sent. A newer edit remains pending.
+        if (state.dirty[key] === pending[key]) {
+          delete state.dirty[key];
+          delete state.values[key];
+        }
+      });
+    });
+
+    state.saving = false;
+    if (button) {
       button.disabled = false;
       button.textContent = 'Save Progress';
+    }
 
-      message.textContent =
-        'Progress saved successfully! New: ' +
+    const remaining = Object.keys(state.dirty).length;
+    message.textContent = remaining
+      ? 'Saved. Saving newer changes...'
+      : 'Saved successfully! New: ' +
+        (result.savedCount || 0) + ', Updated: ' +
+        (result.updatedCount || 0);
+
+    if (remaining || state.flushRequested) {
+      state.flushRequested = false;
+      scheduleMarkbookAutosave();
+    }
+  }, function(error) {
+    state.saving = false;
+    if (button) {
+      button.disabled = false;
+      button.textContent = 'Save Progress';
+    }
+
+    state.flushRequested = false;
+    message.textContent =
+      'Saving failed. Your changes are kept; press Save Progress to retry. ' +
+      error.message;
+  });
+}
+
+// Save Progress manually flushes only pending changes.
+document.getElementById('markbook-new-save')
+  .addEventListener('click', function() {
+    flushMarkbookPending(true);
+  });d successfully! New: ' +
         savedCount + ', Updated: ' + updatedCount;
 
     }, function(error) {
