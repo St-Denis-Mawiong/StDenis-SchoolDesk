@@ -2472,6 +2472,22 @@ if (batchRecords.length > 0) {
     lastColumn
   ).setValues(batchRecords);
 }
+// Invalidate progress-save snapshots if the legacy writer is used.
+try {
+  const progressCache = CacheService.getScriptCache();
+  examinationEntries.forEach(function(entry) {
+    const cacheKey = 'markbook_rows_v1_' + [
+      data.academicYear,
+      entry.examination,
+      data.className
+    ].map(function(value) {
+      return String(value || '').trim().toUpperCase();
+    }).join('|');
+    progressCache.remove(cacheKey);
+  });
+} catch (cacheError) {
+  // Cache invalidation must not turn a successful save into a failure.
+}
 markTiming('Spreadsheet writes');
 timings.total = Date.now() - startTime;
     return {
@@ -2643,12 +2659,11 @@ function saveMarkbookProgress(data) {
       if (id) studentMap.set(id, row);
     });
 
-    // Read MarkbookMarks once. Reuse the first row for its column map.
+    // Read only the header on cache hits. Cache rows for this class/exam/year.
     const markbookReadStartedAt = Date.now();
-    const markData = marksSheet.getDataRange().getValues();
-    const mc = headers(markData);
-    markbookReadMs = Date.now() - markbookReadStartedAt;
-    readMs = metadataReadMs + markbookReadMs;
+    const lastColumn = marksSheet.getLastColumn();
+    const headerValues = marksSheet.getRange(1, 1, 1, lastColumn).getValues()[0];
+    const mc = headers([headerValues]);
 
     const requiredHeaders = [
       'MarkID', 'AcademicYear', 'Examination', 'Class',
@@ -2673,22 +2688,65 @@ function saveMarkbookProgress(data) {
       throw new Error('Invalid examination.');
     }
 
+    const markbookCache = CacheService.getScriptCache();
+    const markbookCacheKey = 'markbook_rows_v1_' + [
+      data.academicYear,
+      data.examination,
+      data.className
+    ].map(normalise).join('|');
+
+    let cachedRows = null;
+    const cachedMarkbook = markbookCache.get(markbookCacheKey);
+
+    if (cachedMarkbook) {
+      try {
+        const parsed = JSON.parse(cachedMarkbook);
+        if (parsed && Array.isArray(parsed.records)) {
+          cachedRows = parsed.records;
+          cacheHits.MarkbookMarks = true;
+        }
+      } catch (cacheError) {
+        markbookCache.remove(markbookCacheKey);
+      }
+    }
+
+    if (!cachedRows) {
+      cacheHits.MarkbookMarks = false;
+      const allMarkData = marksSheet.getDataRange().getValues();
+      cachedRows = [];
+
+      allMarkData.slice(1).forEach(function(row, index) {
+        if (
+          String(row[mc.AcademicYear]).trim() === String(data.academicYear).trim() &&
+          String(row[mc.Examination]).trim() === String(data.examination).trim() &&
+          String(row[mc.Class]).trim() === String(data.className).trim()
+        ) {
+          cachedRows.push({
+            rowNumber: index + 2,
+            record: row
+          });
+        }
+      });
+    }
+
     const existingMap = new Map();
+    const cachedRecordByRow = new Map();
 
-    markData.slice(1).forEach(function(row, index) {
+    cachedRows.forEach(function(entry) {
+      const record = entry.record;
       const key = [
-        row[mc.AcademicYear],
-        row[mc.Examination],
-        row[mc.Class],
-        row[mc.Subject],
-        row[mc.StudentID]
-      ].map(String).join('|');
+        normalise(record[mc.Subject]),
+        normalise(record[mc.StudentID])
+      ].join('|');
 
-      existingMap.set(key, index + 2);
+      existingMap.set(key, entry);
+      cachedRecordByRow.set(entry.rowNumber, entry);
     });
 
+    markbookReadMs = Date.now() - markbookReadStartedAt;
+    readMs = metadataReadMs + markbookReadMs;
+
     const now = new Date();
-    const lastColumn = marksSheet.getLastColumn();
     const rowsToWrite = [];
     const seenSubjects = new Set();
     let savedCount = 0;
@@ -2776,17 +2834,15 @@ function saveMarkbookProgress(data) {
         }
 
         const key = [
-          data.academicYear,
-          data.examination,
-          data.className,
-          subjectName,
+          subjectKey,
           studentId
         ].join('|');
 
-        const existingRow = existingMap.get(key);
+        const existingEntry = existingMap.get(key);
+        const existingRow = existingEntry ? existingEntry.rowNumber : null;
 
-        const record = existingRow
-          ? markData[existingRow - 1].slice()
+        const record = existingEntry
+          ? existingEntry.record.slice()
           : new Array(lastColumn).fill('');
 
         if (!existingRow) {
@@ -2831,6 +2887,10 @@ function saveMarkbookProgress(data) {
       ).setValues(newRecords.map(function(item) {
         return item.record;
       }));
+
+      newRecords.forEach(function(item, index) {
+        item.rowNumber = firstRow + index;
+      });
     }
 
     // Update existing records in contiguous groups.
@@ -2868,6 +2928,26 @@ function saveMarkbookProgress(data) {
       marksSheet.getRange(
         batchStart, 1, batch.length, lastColumn
       ).setValues(batch);
+    }
+
+    // Refresh the short-lived snapshot after successful writes.
+    rowsToWrite.forEach(function(item) {
+      cachedRecordByRow.set(item.rowNumber, {
+        rowNumber: item.rowNumber,
+        record: item.record
+      });
+    });
+
+    cachedRows = Array.from(cachedRecordByRow.values());
+
+    try {
+      markbookCache.put(
+        markbookCacheKey,
+        JSON.stringify({ records: cachedRows }),
+        20
+      );
+    } catch (cacheError) {
+      markbookCache.remove(markbookCacheKey);
     }
 
     writeMs = Date.now() - writeStartedAt;
