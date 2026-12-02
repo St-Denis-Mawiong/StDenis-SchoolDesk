@@ -10661,7 +10661,38 @@ if (!schoolDeskProfileHistory) {
 };
 </script>
   <script>
-  // MARKBOOK INTERNAL BACK NAVIGATION
+  // Keep Markbook subjects in the official marksheet order.
+function orderMarkbookSubjects(subjects) {
+  const subjectOrder = [
+    'Catechism',
+    'English',
+    'Khasi',
+    'Mathematics',
+    'Science',
+    'Social Science',
+    'Health Education',
+    'EVS',
+    'General Knowledge',
+    'Computer'
+  ];
+
+  const orderIndex = new Map(
+    subjectOrder.map(function(name, index) {
+      return [name.trim().toLowerCase(), index];
+    })
+  );
+
+  return [...(subjects || [])].sort(function(a, b) {
+    const nameA = String(a.subjectName || '').trim().toLowerCase();
+    const nameB = String(b.subjectName || '').trim().toLowerCase();
+    const indexA = orderIndex.has(nameA) ? orderIndex.get(nameA) : subjectOrder.length;
+    const indexB = orderIndex.has(nameB) ? orderIndex.get(nameB) : subjectOrder.length;
+
+    return indexA - indexB;
+  });
+}
+
+// MARKBOOK INTERNAL BACK NAVIGATION
 
 window.markbookScreenHistory = ['dashboard'];
 
@@ -11645,7 +11676,7 @@ resultGrid.appendChild(
 
 studentCard.appendChild(resultGrid);
 
-  data.subjects.forEach(function(subject) {
+  orderMarkbookSubjects(data.subjects).forEach(function(subject) {
 
     const subjectCard = document.createElement('div');
     subjectCard.style.padding = '12px';
@@ -12131,7 +12162,7 @@ document.getElementById('markbook-new-load')
         selectedExam === 'Unit Test 1' ||
         selectedExam === 'Unit Test 2';
 
-      const eligibleSubjects = data.subjects.filter(function(subject) {
+      const eligibleSubjects = orderMarkbookSubjects(data.subjects).filter(function(subject) {
 
         const isMinor =
           String(subject.subjectType).trim().toUpperCase() === 'MINOR';
