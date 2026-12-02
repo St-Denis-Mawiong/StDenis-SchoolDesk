@@ -2703,6 +2703,23 @@ function saveMarkbookProgress(data) {
         const parsed = JSON.parse(cachedMarkbook);
         if (parsed && Array.isArray(parsed.records)) {
           cachedRows = parsed.records;
+
+          // JSON converts spreadsheet Date values to ISO strings.
+          // Restore date objects before any cached row is written back.
+          cachedRows.forEach(function(entry) {
+            [mc.SavedAt, mc.UpdatedAt].forEach(function(column) {
+              const value = entry.record[column];
+
+              if (typeof value === 'string' && value) {
+                const dateValue = new Date(value);
+
+                if (!isNaN(dateValue.getTime())) {
+                  entry.record[column] = dateValue;
+                }
+              }
+            });
+          });
+
           cacheHits.MarkbookMarks = true;
         }
       } catch (cacheError) {
