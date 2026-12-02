@@ -11370,7 +11370,7 @@ studentSuggestions.style.display = 'none';
 
     const examinations = period === 'Half-Yearly'
       ? ['Unit Test 1', 'Half-Yearly']
-      : ['Unit Test 1', 'Half-Yearly', 'Unit Test 2', 'Final Examination'];
+      : ['Unit Test 2', 'Final Examination'];
 
     const minorExaminations = period === 'Half-Yearly'
       ? ['Half-Yearly']
@@ -11405,7 +11405,7 @@ studentSuggestions.style.display = 'none';
 
       total += subjectTotal;
 
-      const passMark = period === 'Half-Yearly' ? 35 : 70;
+      const passMark = 35;
 
       if (subjectTotal < passMark) {
         failedMajor = true;
@@ -11433,8 +11433,8 @@ studentSuggestions.style.display = 'none';
 
     });
 
-    const maximum = majorSubjects.length *
-      (period === 'Half-Yearly' ? 100 : 200);
+    // Each result card combines one 20-mark unit test and one 80-mark exam.
+    const maximum = majorSubjects.length * 100;
 
     return {
       total: total,
