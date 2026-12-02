@@ -11902,6 +11902,74 @@ callServer('saveMarkbookMarks', [payload], function(result) {
     });
 
     subjectCard.appendChild(examGrid);
+
+    // Show the combined marks for each major subject.
+    // Keep the total blank until both component exam marks are available.
+    if (subject.subjectType !== 'Minor') {
+      const subjectTotals = document.createElement('div');
+      subjectTotals.style.display = 'grid';
+      subjectTotals.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
+      subjectTotals.style.gap = '6px';
+      subjectTotals.style.marginTop = '8px';
+
+      [
+        {
+          label: 'Half-Yearly Total /100',
+          examinations: ['Unit Test 1', 'Half-Yearly']
+        },
+        {
+          label: 'Final Total /100',
+          examinations: ['Unit Test 2', 'Final Examination']
+        }
+      ].forEach(function(period) {
+        const totalBox = document.createElement('div');
+        totalBox.style.padding = '8px 4px';
+        totalBox.style.minWidth = '0';
+        totalBox.style.boxSizing = 'border-box';
+        totalBox.style.background = '#f8f6ef';
+        totalBox.style.border = '1px solid #ded6c2';
+        totalBox.style.borderRadius = '7px';
+        totalBox.style.textAlign = 'center';
+
+        const totalLabel = document.createElement('small');
+        totalLabel.textContent = period.label;
+        totalLabel.style.display = 'block';
+        totalLabel.style.fontSize = '10px';
+
+        const periodMarks = period.examinations.map(function(examination) {
+          return data.marks.find(function(mark) {
+            return mark.studentId === student.studentId &&
+                   mark.subjectName === subject.subjectName &&
+                   mark.examination === examination;
+          });
+        });
+
+        const hasBothMarks = periodMarks.every(function(mark) {
+          return mark &&
+                 mark.marks !== '' &&
+                 mark.marks !== null &&
+                 mark.marks !== undefined &&
+                 Number.isFinite(Number(mark.marks));
+        });
+
+        const totalValue = document.createElement('strong');
+        totalValue.textContent = hasBothMarks
+          ? String(periodMarks.reduce(function(sum, mark) {
+              return sum + Number(mark.marks);
+            }, 0))
+          : '—';
+        totalValue.style.display = 'block';
+        totalValue.style.fontSize = '15px';
+        totalValue.style.marginTop = '4px';
+
+        totalBox.appendChild(totalLabel);
+        totalBox.appendChild(totalValue);
+        subjectTotals.appendChild(totalBox);
+      });
+
+      subjectCard.appendChild(subjectTotals);
+    }
+
     studentCard.appendChild(subjectCard);
   });
 
