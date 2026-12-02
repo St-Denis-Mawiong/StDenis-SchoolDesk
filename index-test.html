@@ -1,7 +1,7 @@
 
 <!DOCTYPE html>
 <html>
-<head> 
+  <head> 
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#173b32">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -5205,7 +5205,53 @@ header .profile small {
 #page-markbooks #markbook-assignments {
   display: none !important;
 }
+/* 440px and above */
+@media (min-width: 440px) {
+  .markbook-exam-label {
+    font-size: 13px !important;
+  }
+}
 
+/* 412px to 439px */
+@media (min-width: 412px) and (max-width: 439px) {
+  .markbook-exam-label {
+    font-size: 12px !important;
+  }
+}
+
+/* 411px and below */
+@media (max-width: 411px) {
+  .markbook-exam-label {
+    font-size: 10px !important;
+  }
+}
+ #markbook-new-navigation {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+#page-markbooks #markbook-new-save {
+  width: 100%;
+  box-sizing: border-box;
+}
+#markbook-new-navigation button {
+  flex: 1;
+}
+#page-markbooks #markbook-new-load {
+  display: block;
+  margin-top: 16px;
+}
+  #page-markbooks #markbook-new-sticky-controls {
+  position: sticky;
+  bottom: 0px;
+  z-index: 50;
+  background: #fff;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.12);
+}
   </style>
 </head>
 <body>
@@ -5283,16 +5329,29 @@ header .profile small {
   <div class="stats dash-stats">
 
     <div class="stat dash-stat dash-stat-students">
-      <div class="dash-stat-top">
-        <span>Total Students</span>
-        <span class="dash-stat-icon">♙</span>
-      </div>
-      <div class="stat-num" id="stat-students">—</div>
-      <div class="dash-stat-foot">
-        <span class="dash-stat-indicator"></span>
-        Record jong ki Khynnah
-      </div>
+  <div class="dash-stat-top">
+    <span>Total Students</span>
+    <span class="dash-stat-icon">♙</span>
+  </div>
+
+  <div class="stat-num" id="stat-students">—</div>
+
+  <div style="display:flex; gap:20px; margin-top:8px;">
+    <div>
+      <small>Boys</small>
+      <strong id="stat-boys">—</strong>
     </div>
+    <div>
+      <small>Girls</small>
+      <strong id="stat-girls">—</strong>
+    </div>
+  </div>
+
+  <div class="dash-stat-foot">
+    <span class="dash-stat-indicator"></span>
+    Record jong ki Khynnah
+  </div>
+</div>
 
     <div class="stat dash-stat dash-stat-classes">
       <div class="dash-stat-top">
@@ -5390,8 +5449,8 @@ header .profile small {
           <p>A quick look at attendance activity.</p>
         </div>
         <button class="btn dash-view-all"
-                onclick="showPage('attendance')">
-          Pyni lut <span aria-hidden="true">→</span>
+        onclick="showPage('reports'); document.getElementById('report-rows').closest('.panel').scrollIntoView({ behavior: 'smooth', block: 'start' });">
+        Pyni lut <span aria-hidden="true">→</span>
         </button>
       </div>
 
@@ -5448,8 +5507,8 @@ header .profile small {
   <div class="field">
     <label for="s-gender">Kynthei ne Shynrang</label>
     <select id="s-gender">
-      <option>Kynthei</option>
-      <option>Shynrang</option>
+      <option>Female</option>
+      <option>Male</option>
     </select>
   </div>
 
@@ -5529,7 +5588,19 @@ header .profile small {
 </form>
 </div>
         <div class="panel">
-          <div class="toolbar"><input id="student-search" class="search" placeholder="Search name, ID or class…" oninput="renderStudents()"><span class="muted small" id="student-count" style="align-self:center"></span></div>
+          <div class="toolbar">
+  <select id="student-view" onchange="renderStudents()">
+    <option value="current">Current Students</option>
+    <option value="dropbox">Dropbox</option>
+  </select>
+
+  <input id="student-search" class="search"
+    placeholder="Search name, ID or class…"
+    oninput="renderStudents()">
+
+  <span class="muted small" id="student-count"
+    style="align-self:center"></span>
+</div>
           <div class="table-wrap"><table><thead><tr><th>KYRTENG KHYNNAH</th><th>CLASS</th><th>GENDER</th><th>KYRTENG KMIE/KPA</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="student-rows"></tbody></table></div>
         </div>
       </section>
@@ -5736,9 +5807,67 @@ header .profile small {
 
 <div id="markbook-dashboard" class="hidden">
   <h2 id="markbook-teacher-name"></h2>
-  <p>Ki Subject ba shim phi</p>
-  
-<div id="markbook-selection">
+  <p>Ka jaka kyntiew iaki Marks katkum ki Subject ba shim phi</p>
+<div class="markbook-workflow-nav">
+  <button type="button" id="markbook-open-new-entry">
+    Enter New Marks
+  </button>
+
+  <button type="button" id="markbook-open-existing">
+    View / Edit Markbook
+  </button>
+</div>
+<!-- NEW MULTI-SUBJECT MARK ENTRY -->
+<div id="markbook-new-entry" class="hidden">
+  <label for="markbook-new-year">Academic Year</label>
+  <input
+    type="text"
+    id="markbook-new-year"
+    placeholder="e.g. 2026-2027"
+  >
+
+  <label for="markbook-new-class">Select Class</label>
+  <select id="markbook-new-class">
+    <option value="">Choose Class</option>
+  </select>
+
+  <label for="markbook-new-exam">Select Examination</label>
+  <select id="markbook-new-exam" disabled>
+    <option value="">Choose Examination</option>
+  </select>
+
+  <button type="button" id="markbook-new-load">
+    Load Students
+  </button>
+
+  <div id="markbook-new-workspace" class="hidden">
+  <div id="markbook-new-progress"></div>
+  <div id="markbook-new-search-wrapper"></div>
+  <div id="markbook-new-student"></div>
+
+ <div id="markbook-new-sticky-controls">
+
+  <div id="markbook-new-navigation">
+    <button type="button" id="markbook-new-previous">
+      Previous
+    </button>
+
+    <button type="button" id="markbook-new-next">
+      Next
+    </button>
+  </div>
+
+  <button type="button" id="markbook-new-save">
+    Save Progress
+  </button>
+
+</div>
+
+<p id="markbook-new-message"></p>
+<!-- END NEW MULTI-SUBJECT MARK ENTRY -->
+</div>
+</div>
+<div id="markbook-selection" class="hidden">
    <label for="markbook-academic-year">Academic Year</label>
 <input
   type="text"
@@ -6003,6 +6132,7 @@ header .profile small {
     <option value="Class VIII">Class VIII</option>
     <option value="Class IX">Class IX</option>
     <option value="Class X">Class X</option>
+    <option value="Class XI">Class XI</option>
   </select>
 </div>
 
@@ -6713,9 +6843,99 @@ function initializeSchoolDeskPageHistory() {
 }
 
 initializeSchoolDeskPageHistory();
- function callServer(fn, args, success, failure) {
+  function sendMarkbookProgress(args, success, failure, quiet) {
+  const endpoint =
+    'https://script.google.com/macros/s/AKfycbxsYjpgS7Dz_MbUcN-tfhTtdClTI9XUuVlSaxSL_KYb7FZqKNd0JtuTsb6dhtuQKwt-/exec';
+
+  const requestId =
+    'markbook_' + Date.now() + '_' +
+    Math.floor(Math.random() * 1000000);
+
+  let finished = false;
+
+  const deadline = Date.now() + 120000;
+
+  function finish(error, result) {
+    if (finished) return;
+    finished = true;
+
+    if (error) {
+      if (!quiet) {
+        showMessage(error.message, true);
+        toast('Saving failed.');
+      }
+
+      if (failure) failure(error);
+      return;
+    }
+
+    if (success) success(result);
+  }
+
+  fetch(endpoint, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: {
+      'Content-Type': 'text/plain;charset=UTF-8'
+    },
+    body: JSON.stringify({
+      api: 'schoolDesk',
+      action: 'saveMarkbookProgress',
+      requestId: requestId,
+      args: args || []
+    })
+  }).catch(function(error) {
+    console.warn('Markbook POST connection warning:', error);
+  });
+
+  function checkStatus() {
+    if (finished) return;
+
+    if (Date.now() >= deadline) {
+      finish(new Error(
+        'Could not confirm the save. Please check the markbook before trying again.'
+      ));
+      return;
+    }
+
+    callServer(
+      'getMarkbookSaveStatus',
+      [requestId],
+      function(status) {
+        if (status.pending) {
+          setTimeout(checkStatus, 1000);
+          return;
+        }
+
+        const result = status.result;
+
+        if (!result || result.success === false) {
+          finish(new Error(
+            result && result.error
+              ? result.error
+              : 'Saving failed.'
+          ));
+          return;
+        }
+
+        finish(null, result);
+      },
+      function(error) {
+        finish(error);
+      },
+      true
+    );
+  }
+
+  checkStatus();
+}
+ function callServer(fn, args, success, failure, quiet = false) {
+     if (fn === 'saveMarkbookProgress') {
+    sendMarkbookProgress(args, success, failure, quiet);
+    return;
+  }
    const requestStartedAt = Date.now();
-  const endpoint = 'https://script.google.com/macros/s/AKfycbwmI6AFbEo8RlwsjIbqq-Ii3WkPQ9pt9pnDibBRyZr-C9DkchgIdzA-waCzKPjviutH/exec';
+  const endpoint = 'https://script.google.com/macros/s/AKfycbxsYjpgS7Dz_MbUcN-tfhTtdClTI9XUuVlSaxSL_KYb7FZqKNd0JtuTsb6dhtuQKwt-/exec';
 
   const callbackName =
     'schoolDeskCallback_' + Date.now() + '_' +
@@ -6734,9 +6954,11 @@ initializeSchoolDeskPageHistory();
 const timeoutId = setTimeout(function() {
   cleanup();
   const err = new Error('Google server took too long to respond. Please try Refresh again.');
+if (!quiet) {
   showMessage(err.message, true);
-  if (failure) failure(err);
   toast('Request timed out.');
+}
+if (failure) failure(err);
 }, 15000);
 
   let finished = false;
@@ -6749,36 +6971,41 @@ delete window[callbackName];
 script.remove();
 }
   window[callbackName] = function(result) {
-    if (fn === 'saveMarkbookMarks') {
-  console.log('FULL MARKBOOK SERVER RESPONSE:', result);
-}
-    if (fn === 'saveMarkbookMarks') {
-      console.log(
-        'Markbook browser request: ' +
-        (Date.now() - requestStartedAt) + ' ms'
-      );
-    }
-    cleanup();
+  if (fn === 'saveMarkbookMarks' || fn === 'saveMarkbookProgress') {
+    console.log('FULL MARKBOOK SERVER RESPONSE:', result);
+    console.log(
+      'Markbook browser request: ' +
+      (Date.now() - requestStartedAt) + ' ms'
+    );
+  }
 
-    if (result && result.success === false) {
-      const err = new Error(result.error || 'Request failed');
+  cleanup();
+
+  if (result && result.success === false) {
+    const err = new Error(result.error || 'Request failed');
+
+    if (!quiet) {
       showMessage(err.message, true);
-      if (failure) failure(err);
       toast('Could not complete the request.');
-      return;
     }
 
-    if (success) success(result);
-  };
-
-  script.onerror = function() {
-    cleanup();
-    const err = new Error('Could not connect to the SchoolDesk server.');
-    showMessage(err.message, true);
     if (failure) failure(err);
-    toast('Could not complete the request.');
-  };
+    return;
+  }
 
+  if (success) success(result);
+};
+   script.onerror = function() {
+  cleanup();
+  const err = new Error('Could not connect to the SchoolDesk server.');
+
+  if (!quiet) {
+    showMessage(err.message, true);
+    toast('Could not complete the request.');
+  }
+
+  if (failure) failure(err);
+};
   document.head.appendChild(script);
   }
   
@@ -6796,10 +7023,151 @@ function refreshData() {
     state.holidays = data.holidays || [];
     clearMessage();
     renderAll();
+    preloadStudentPhotos();
     toast('Ki data baroh lah refresh');
   });
 }
+let schoolDeskPhotoDBPromise;
 
+function openSchoolDeskPhotoDB() {
+  if (!window.indexedDB) {
+    return Promise.reject(new Error('IndexedDB unavailable'));
+  }
+
+  if (!schoolDeskPhotoDBPromise) {
+    schoolDeskPhotoDBPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open('SchoolDeskPhotoDB', 1);
+
+      request.onupgradeneeded = function() {
+        const db = request.result;
+
+        if (!db.objectStoreNames.contains('photos')) {
+          db.createObjectStore('photos', {
+            keyPath: 'photoId'
+          });
+        }
+      };
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  return schoolDeskPhotoDBPromise;
+}
+
+function getSavedStudentPhoto(photoId) {
+  return openSchoolDeskPhotoDB().then(db =>
+    new Promise((resolve, reject) => {
+      const request = db.transaction('photos', 'readonly')
+        .objectStore('photos')
+        .get(photoId);
+
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    })
+  );
+}
+
+function saveStudentPhoto(photoId, photoURL, dataUrl) {
+  return openSchoolDeskPhotoDB().then(db =>
+    new Promise((resolve, reject) => {
+      const request = db.transaction('photos', 'readwrite')
+        .objectStore('photos')
+        .put({
+          photoId: photoId,
+          photoURL: photoURL,
+          dataUrl: dataUrl
+        });
+
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    })
+  );
+}
+
+function getStudentPhotoId(photoURL) {
+  const url = String(photoURL || '');
+
+  return url.match(/\/d\/([^/]+)/)?.[1] ||
+         url.match(/[?&]id=([^&]+)/)?.[1] ||
+         null;
+}
+
+async function preloadStudentPhotos() {
+  const students = (state.students || []).filter(student =>
+    student.PhotoURL && getStudentPhotoId(student.PhotoURL)
+  );
+
+  let nextIndex = 0;
+
+  async function preloadWorker() {
+    while (nextIndex < students.length) {
+      const student = students[nextIndex++];
+      const photoURL = student.PhotoURL;
+      const photoId = getStudentPhotoId(photoURL);
+
+      try {
+       let saved = null;
+
+try {
+  saved = await getSavedStudentPhoto(photoId);
+} catch (error) {
+  console.warn('Could not read photo cache:', photoId, error);
+}
+
+if (saved && saved.photoURL === photoURL && saved.dataUrl) {
+  window.schoolDeskPhotoCache =
+    window.schoolDeskPhotoCache || {};
+
+  window.schoolDeskPhotoCache[photoId] = saved.dataUrl;
+  continue;
+}
+    await new Promise(resolve => {
+          callServer(
+            'getStudentPhoto',
+            [photoId],
+            async function(result) {
+              if (result && result.success && result.dataUrl) {
+                window.schoolDeskPhotoCache =
+                  window.schoolDeskPhotoCache || {};
+
+                window.schoolDeskPhotoCache[photoId] = result.dataUrl;
+
+                try {
+                  await saveStudentPhoto(
+                    photoId,
+                    photoURL,
+                    result.dataUrl
+                  );
+                } catch (error) {
+                  console.warn('Could not save photo cache:', error);
+                }
+              }
+
+              resolve();
+            },
+            function(error) {
+              console.warn('Photo preload failed:', photoId, error);
+              resolve();
+            },
+            true
+          );
+       });
+
+      } catch (error) {
+        console.warn('Photo cache unavailable:', photoId, error);
+      }
+    }
+  }
+
+  await Promise.all([
+    preloadWorker(),
+    preloadWorker()
+  ]);
+
+  console.log('Student photo background preload finished.');
+}
   function renderAll() {
     renderDashboard(); renderStudents(); renderClasses(); populateClassSelectors(); renderReports(); loadTCStudents();
   }
@@ -7650,7 +8018,24 @@ refreshData();
   function renderDashboard() {
     const date = today();
     const todays = state.attendance.filter(a=>a.Date===date);
-    $('stat-students').textContent = state.students.length;
+   const currentStudents = state.students.filter(s =>
+  String(s.Class || '').trim().toLowerCase() !== 'completed' &&
+  String(s.StudentLocation || '').trim().toLowerCase() !== 'dropbox' &&
+  String(s.Status || 'Active').trim().toLowerCase() === 'active'
+);
+
+$('stat-students').textContent = currentStudents.length;
+
+const boys = currentStudents.filter(s =>
+  String(s.Gender || '').trim().toLowerCase() === 'male'
+).length;
+
+const girls = currentStudents.filter(s =>
+  String(s.Gender || '').trim().toLowerCase() === 'female'
+).length;
+
+$('stat-boys').textContent = boys;
+$('stat-girls').textContent = girls;
     $('stat-classes').textContent = state.classes.length;
     $('stat-present').textContent = todays.filter(a=>a.Status==='Present').length;
     $('stat-absent').textContent = todays.filter(a=>a.Status==='Absent').length;
@@ -8130,16 +8515,36 @@ setTimeout(() => {
 });
 
 
+
 function renderStudents() {
   const q = ($('student-search')?.value || '').toLowerCase();
+  const view = $('student-view')?.value || 'current';
 
-  const filtered = state.students.filter(s =>
-    String(s.Status || 'Active').toLowerCase() === 'active' &&
-    [s.Name, s.StudentID, s.Class, s.Guardian]
-      .some(v => String(v || '').toLowerCase().includes(q))
-  );
+  const filtered = state.students.filter(s => {
+    const location = String(s.StudentLocation || '')
+      .trim().toLowerCase();
 
-  $('student-count').textContent = filtered.length + ' students';
+    // Keep existing Completed records in Dropbox during transition.
+    const isDropbox =
+      location === 'dropbox' ||
+      String(s.Class || '').trim().toLowerCase() === 'completed';
+
+    const isActive =
+      String(s.Status || 'Active').trim().toLowerCase() === 'active';
+
+    const matchesView = view === 'dropbox'
+      ? isDropbox && isActive
+      : !isDropbox && isActive;
+
+    const matchesSearch = [
+      s.Name, s.StudentID, s.Class, s.Guardian
+    ].some(v => String(v || '').toLowerCase().includes(q));
+
+    return matchesView && matchesSearch;
+  });
+
+  $('student-count').textContent =
+    filtered.length + ' students';
 
   $('student-rows').innerHTML = filtered.length
     ? filtered.map(s =>
@@ -8156,12 +8561,23 @@ function renderStudents() {
         '</td><td><span class="pill ' +
         (s.Status === 'Inactive' ? 'Absent' : 'Active') +
         '">' + esc(s.Status || 'Active') +
-        '</span></td><td><button class="btn" data-act="edit-student" data-id="' +
-        esc(String(s.StudentID || '')) +
-        '">Edit</button></td></tr>'
+     '</span></td><td><div style="display:flex;flex-direction:column;gap:6px;">' +
+(view === 'dropbox'
+  ? '<button class="btn" data-act="issue-tc" data-id="' +
+    esc(String(s.StudentID || '')) +
+    '">Issue TC</button>'
+  : '<button class="btn" data-act="edit-student" data-id="' +
+    esc(String(s.StudentID || '')) +
+    '">Edit</button>' +
+    '<button class="btn" data-act="move-to-dropbox" data-id="' +
+    esc(String(s.StudentID || '')) +
+    '">Move to Dropbox</button>'
+) +
+'</div></td></tr>'
       ).join('')
-    : '<tr><td colspan="6" class="empty">No active students found.</td></tr>';
+    : '<tr><td colspan="6" class="empty">No students found.</td></tr>';
 }
+
 
 function renderPromotionStudents() {
   const selectedClass = $('promotion-class').value;
@@ -8181,9 +8597,10 @@ function renderPromotionStudents() {
     return;
   }
 
-  const students = state.students.filter(s =>
-    String(s.Class || '').trim() === selectedClass
-  );
+const students = state.students.filter(s =>
+  String(s.Class || '').trim() === selectedClass &&
+  String(s.Status || 'Active').trim().toLowerCase() === 'active'
+);
 
   total.textContent = students.length;
 
@@ -8984,7 +9401,42 @@ if (photoId) {
     photo.style.height = '100%';
     photo.style.objectFit = 'cover';
     photo.style.borderRadius = 'inherit';
+    photo.style.cursor = 'zoom-in';
 
+photo.onclick = function() {
+  const viewer = document.createElement('div');
+
+  viewer.style.cssText = `
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.88);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:99999;
+    padding:20px;
+    cursor:zoom-out;
+  `;
+
+  const enlarged = document.createElement('img');
+  enlarged.src = dataUrl;
+  enlarged.alt = photo.alt;
+
+  enlarged.style.cssText = `
+    max-width:100%;
+    max-height:90%;
+    object-fit:contain;
+    border-radius:8px;
+  `;
+
+  viewer.appendChild(enlarged);
+
+  viewer.onclick = function() {
+    viewer.remove();
+  };
+
+  document.body.appendChild(viewer);
+};
     photo.onerror = function() {
       avatar.textContent = initials(student.Name);
       delete window.schoolDeskPhotoCache[photoId];
@@ -8994,26 +9446,59 @@ if (photoId) {
     avatar.replaceChildren(photo);
   }
 
-  // Reuse the photo if we have already retrieved it.
-  const cachedPhoto = window.schoolDeskPhotoCache[photoId];
+  // Check the quick memory cache first.
+const cachedPhoto = window.schoolDeskPhotoCache[photoId];
 
-  if (cachedPhoto) {
-    displayStudentPhoto(cachedPhoto);
-  } else {
-    callServer('getStudentPhoto', [photoId], function(result) {
+function fetchStudentPhotoFromServer() {
+  callServer('getStudentPhoto', [photoId], async function(result) {
+    if (state.currentDocumentStudent !== student) return;
+
+    if (!result || !result.success || !result.dataUrl) {
+      console.error('Could not retrieve student photo.');
+      return;
+    }
+
+    window.schoolDeskPhotoCache[photoId] = result.dataUrl;
+
+    displayStudentPhoto(result.dataUrl);
+
+    try {
+      await saveStudentPhoto(
+        photoId,
+        student.PhotoURL,
+        result.dataUrl
+      );
+    } catch (error) {
+      console.warn('Could not save student photo:', error);
+    }
+  }, function(error) {
+    console.error('Student photo loading failed:', error);
+  });
+}
+
+if (cachedPhoto) {
+  displayStudentPhoto(cachedPhoto);
+} else {
+  getSavedStudentPhoto(photoId)
+    .then(function(saved) {
       if (state.currentDocumentStudent !== student) return;
 
-      if (!result || !result.success || !result.dataUrl) {
-        console.error('Could not retrieve student photo.');
-        return;
+      if (
+        saved &&
+        saved.photoURL === student.PhotoURL &&
+        saved.dataUrl
+      ) {
+        window.schoolDeskPhotoCache[photoId] = saved.dataUrl;
+        displayStudentPhoto(saved.dataUrl);
+      } else {
+        fetchStudentPhotoFromServer();
       }
-
-      // Store the image for future profile previews.
-      window.schoolDeskPhotoCache[photoId] = result.dataUrl;
-
-      displayStudentPhoto(result.dataUrl);
+    })
+    .catch(function(error) {
+      console.warn('Could not read saved photo:', error);
+      fetchStudentPhotoFromServer();
     });
-  }
+}
 }
 }
   $('profile-name').textContent = student.Name || 'Unnamed Student';
@@ -9064,7 +9549,72 @@ if (!schoolDeskProfileHistory) {
     openStudentActivity(studentId);
     return;
   }
+    
+  const moveDropboxBtn = e.target.closest('[data-act="move-to-dropbox"]');
 
+  if (moveDropboxBtn) {
+    const studentId = moveDropboxBtn.dataset.id;
+
+    const student = (state.students || []).find(s =>
+      String(s.StudentID) === String(studentId)
+    );
+
+    if (!student) {
+      toast('Student not found. Please refresh.');
+      return;
+    }
+
+    callServer('moveStudentToDropbox', [studentId], function(result) {
+      if (!result || !result.success) {
+        toast('Could not move student to Dropbox.');
+        return;
+      }
+
+      student.StudentLocation = 'Dropbox';
+
+      renderStudents();
+      renderDashboard();
+
+      toast('Student moved to Dropbox successfully.');
+    }, function(error) {
+      toast(error.message || 'Could not move student to Dropbox.');
+    });
+
+    return;
+  }
+
+    const issueTCBtn = e.target.closest('[data-act="issue-tc"]');
+
+  if (issueTCBtn) {
+    const studentId = issueTCBtn.dataset.id;
+
+    const student = (state.students || []).find(s =>
+      String(s.StudentID) === String(studentId)
+    );
+
+    if (!student) {
+      toast('Student not found. Please refresh.');
+      return;
+    }
+
+    showPage('tc');
+
+    const tcSelect = document.getElementById('tc-student');
+
+    if (!tcSelect) {
+      toast('TC student selector not found.');
+      return;
+    }
+
+    tcSelect.value = String(student.StudentID);
+
+    document.getElementById('tc-student-search').value =
+      student.Name + ' — ' + student.Class;
+
+    fillTCStudentDetails();
+
+    return;
+  }
   const btn = e.target.closest('[data-act="edit-student"]');
   if (!btn) return;
 
@@ -10069,6 +10619,77 @@ if (!schoolDeskProfileHistory) {
 };
 </script>
   <script>
+  // MARKBOOK INTERNAL BACK NAVIGATION
+
+window.markbookScreenHistory = ['dashboard'];
+
+window.markbookPushScreen = function(screen) {
+  const history = window.markbookScreenHistory;
+
+  if (history[history.length - 1] !== screen) {
+    history.push(screen);
+  }
+};
+
+window.markbookHandleBack = function() {
+  const history = window.markbookScreenHistory;
+
+  if (history.length <= 1) {
+    return false;
+  }
+
+  const leaving = history.pop();
+
+  if (leaving === 'new-workspace') {
+    document.getElementById('markbook-new-workspace')
+      .classList.add('hidden');
+  }
+
+  if (leaving === 'new-entry') {
+    document.getElementById('markbook-new-entry')
+      .classList.add('hidden');
+  }
+
+  if (leaving === 'existing') {
+    document.getElementById('markbook-selection')
+      .classList.add('hidden');
+    document.getElementById('markbook-register-display')
+      .innerHTML = '';
+  }
+
+  if (leaving === 'view') {
+    document.getElementById('markbook-register-display')
+      .innerHTML = '';
+  }
+
+  const previous = history[history.length - 1];
+
+  if (previous === 'login') {
+    document.getElementById('markbook-dashboard')
+      .classList.add('hidden');
+    document.getElementById('markbook-login')
+      .classList.remove('hidden');
+  }
+
+  if (previous === 'dashboard') {
+    document.getElementById('markbook-new-entry')
+      .classList.add('hidden');
+    document.getElementById('markbook-selection')
+      .classList.add('hidden');
+  }
+
+  if (previous === 'new-entry') {
+    document.getElementById('markbook-new-entry')
+      .classList.remove('hidden');
+  }
+
+  if (previous === 'existing') {
+    document.getElementById('markbook-selection')
+      .classList.remove('hidden');
+  }
+
+  return true;
+};
 // MARKBOOKS - TEACHER LOGIN
 
 document.getElementById('markbook-login-btn').addEventListener('click', function() {
@@ -10098,8 +10719,7 @@ document.getElementById('markbook-login-btn').addEventListener('click', function
 
     document.getElementById('markbook-login').classList.add('hidden');
     document.getElementById('markbook-dashboard').classList.remove('hidden');
-
-    document.getElementById('markbook-teacher-name').textContent =
+        document.getElementById('markbook-teacher-name').textContent =
       'Welcome, ' + result.teacher.teacherName;
 
     const container = document.getElementById('markbook-assignments');
@@ -10108,20 +10728,71 @@ document.getElementById('markbook-login-btn').addEventListener('click', function
 window.markbookTeacher = result.teacher;
 window.markbookAssignments = result.assignments;
 window.markbookClassTeacherClasses = result.classTeacherClasses || [];
+
+// Populate the new multi-subject entry class selector
+const newClassSelect = document.getElementById('markbook-new-class');
+
+const newEntryClasses = new Set();
+
+(window.markbookAssignments || []).forEach(function (assignment) {
+  if (assignment.className) {
+    newEntryClasses.add(String(assignment.className).trim());
+  }
+});
+
+(window.markbookClassTeacherClasses || []).forEach(function (item) {
+  const className = typeof item === 'string'
+    ? item
+    : item.className || item.Class || '';
+
+  if (className) {
+    newEntryClasses.add(String(className).trim());
+  }
+});
+
+newClassSelect.innerHTML = '<option value="">Choose Class</option>';
+
+Array.from(newEntryClasses).sort().forEach(function (className) {
+  const option = document.createElement('option');
+  option.value = className;
+  option.textContent = className;
+  newClassSelect.appendChild(option);
+});
+
+// Populate examination choices
+const newExamSelect = document.getElementById('markbook-new-exam');
+
+newExamSelect.innerHTML = `
+  <option value="">Choose Examination</option>
+  <option value="Unit Test 1">Unit Test 1</option>
+  <option value="Half-Yearly">Half-Yearly</option>
+  <option value="Unit Test 2">Unit Test 2</option>
+  <option value="Final Examination">Final Examination</option>
+`;
+
+newExamSelect.disabled = false;
+
+// Copy the academic year already loaded by the existing Markbook
+document.getElementById('markbook-new-year').value =
+  document.getElementById('markbook-academic-year').value;
+
     // Load current academic year for View / Edit
 callServer('getCurrentAcademicYear', [], function(yearData) {
 
   if (yearData.success) {
     document.getElementById('markbook-view-year').value =
       yearData.academicYear;
+    document.getElementById('markbook-new-year').value =
+      yearData.academicYear;
   } else {
     document.getElementById('markbook-view-year').value = '';
+    document.getElementById('markbook-new-year').value = '';
   }
 
 }, function(error) {
 
   document.getElementById('markbook-view-year').value = '';
-
+  document.getElementById('markbook-new-year').value = '';
   console.error(
     'Unable to load current academic year:',
     error.message
@@ -10458,11 +11129,15 @@ document.getElementById('markbook-view-load')
       button.disabled = false;
       button.textContent = 'Load Markbook';
 
-      if (!data.success) {
-        container.textContent =
-          data.message || 'Unable to load markbook.';
-        return;
-      }
+     if (!data.success) {
+    container.textContent =
+    data.message || 'Unable to load markbook.';
+    return;
+    }
+
+window.markbookPushScreen('view');
+
+container.innerHTML = '';
 
       container.innerHTML = '';
 
@@ -10536,8 +11211,12 @@ const studentSuggestions = document.createElement('div');
 studentSuggestions.style.display = 'none';
 studentSuggestions.style.position = 'absolute';
 studentSuggestions.style.top = '100%';
-studentSuggestions.style.left = '0';
-studentSuggestions.style.right = '0';
+studentSuggestions.style.left = '50%';
+studentSuggestions.style.right = 'auto';
+studentSuggestions.style.transform = 'translateX(-50%)';
+studentSuggestions.style.width = '260px';
+studentSuggestions.style.maxWidth = '80vw';
+studentSuggestions.style.boxSizing = 'border-box';
 studentSuggestions.style.maxHeight = '220px';
 studentSuggestions.style.overflowY = 'auto';
 studentSuggestions.style.background = '#ffffff';
@@ -10892,9 +11571,9 @@ style.textContent = `
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  (max-width: 399px) {
+   @media (max-width: 399px) {
     .student-result-grid {
-      grid-template-columns: 1fr !important;
+      grid-template-columns: 1fr;
     }
   }
 `;
@@ -10942,15 +11621,18 @@ studentCard.appendChild(resultGrid);
     editPanel.style.marginTop = '10px';
 
     subjectCard.appendChild(editPanel);
-    const examGrid = document.createElement('div');
+   const examGrid = document.createElement('div');
     examGrid.style.display = 'grid';
-    examGrid.style.gridTemplateColumns =
-      'repeat(2, minmax(0, 1fr))';
-    examGrid.style.gap = '8px';
+   examGrid.style.gridTemplateColumns =
+    subject.subjectType === 'Minor'
+    ? 'repeat(2, minmax(0, 1fr))'
+    : 'repeat(4, minmax(0, 1fr))';
+    examGrid.style.gap = '6px';
+    examGrid.style.width = '100%';
 
     const exams = [
       { name: 'Unit Test 1', label: 'UT1 /20' },
-      { name: 'Half-Yearly', label: 'Half-Yearly /80' },
+      { name: 'Half-Yearly', label: 'HY /80' },
       { name: 'Unit Test 2', label: 'UT2 /20' },
       { name: 'Final Examination', label: 'Final /80' }
     ];
@@ -11139,7 +11821,9 @@ callServer('saveMarkbookMarks', [payload], function(result) {
     exams.forEach(function(exam) {
 
       const examBox = document.createElement('div');
-      examBox.style.padding = '10px';
+      examBox.style.padding = '7px 3px';
+      examBox.style.minWidth = '0';
+      examBox.style.boxSizing = 'border-box';
       examBox.style.background = '#f1f3f1';
       examBox.style.borderRadius = '7px';
 
@@ -11161,7 +11845,11 @@ callServer('saveMarkbookMarks', [payload], function(result) {
       label.textContent = isMinor
         ? exam.name
         : exam.label;
-
+      label.style.display = 'block';
+      label.style.fontSize = '10px';
+      label.style.textAlign = 'center';
+      label.style.whiteSpace = 'nowrap';
+      label.className = 'markbook-exam-label';
       const value = document.createElement('h3');
 
       if (!saved) {
@@ -11178,7 +11866,8 @@ callServer('saveMarkbookMarks', [payload], function(result) {
       }
 
       value.style.margin = '5px 0 0 0';
-
+      value.style.fontSize = '18px';
+      value.style.textAlign = 'center';
       examBox.appendChild(label);
       examBox.appendChild(value);
 
@@ -11231,6 +11920,593 @@ window.scrollTo({
     message.textContent = error.message;
   });
 });
+
+// Open the new multi-subject mark entry page
+document.getElementById('markbook-open-new-entry')
+  .addEventListener('click', function() {
+
+    document.getElementById('markbook-selection')
+      .classList.add('hidden');
+
+    document.getElementById('markbook-student-list')
+      .classList.add('hidden');
+
+    document.getElementById('markbook-save-btn')
+      .classList.add('hidden');
+
+    document.getElementById('markbook-new-entry')
+      .classList.remove('hidden');
+    window.markbookPushScreen('new-entry');
+  });
+// Open existing Markbook interface
+document.getElementById('markbook-open-existing')
+  .addEventListener('click', function() {
+
+    document.getElementById('markbook-new-entry')
+      .classList.add('hidden');
+
+    document.getElementById('markbook-selection')
+      .classList.remove('hidden');
+    window.markbookPushScreen('existing');
+    // Automatically refresh the existing Markbook.
+    const year = document.getElementById('markbook-view-year').value.trim();
+    const selectedClass = document.getElementById('markbook-view-class').value;
+
+    if (year && selectedClass) {
+      document.getElementById('markbook-view-load').click();
+    }
+
+  });
+    
+/* =========================================
+   NEW MULTI-SUBJECT MARK ENTRY
+========================================= */
+
+window.markbookNewEntryState = null;
+window.markbookNewEntryIndex = 0;
+
+// Load students from the existing backend
+document.getElementById('markbook-new-load')
+  .addEventListener('click', function() {
+
+    const button = this;
+
+    const academicYear =
+      document.getElementById('markbook-new-year').value.trim();
+
+    const selectedClass =
+      document.getElementById('markbook-new-class').value;
+
+    const selectedExam =
+      document.getElementById('markbook-new-exam').value;
+
+    const workspace =
+      document.getElementById('markbook-new-workspace');
+
+    const message =
+      document.getElementById('markbook-new-message');
+
+    if (!/^\d{4}-\d{4}$/.test(academicYear)) {
+      message.textContent = 'Please enter a valid academic year.';
+      return;
+    }
+
+    if (!selectedClass || !selectedExam) {
+      message.textContent = 'Please select a class and examination.';
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = 'Loading...';
+    message.textContent = '';
+    workspace.classList.add('hidden');
+
+    const payload = {
+      teacherId: window.markbookTeacher.teacherId,
+      className: selectedClass,
+      academicYear: academicYear
+    };
+    console.log('Markbook request:', payload);
+    callServer('getMarkbookRegister', [payload], function(data) {
+
+      button.disabled = false;
+      button.textContent = 'Load Students';
+
+      if (!data || !data.success) {
+        message.textContent =
+          data?.message || 'Unable to load students.';
+        return;
+      }
+    console.log('New Mark Entry Data:', data);
+      console.log('Live students count:', data.students?.length);
+      console.log('Live student records:', data.students);
+    console.log('Students:', data.students);
+    console.log('Subjects:', data.subjects);
+      const isUnitTest =
+        selectedExam === 'Unit Test 1' ||
+        selectedExam === 'Unit Test 2';
+
+      const eligibleSubjects = data.subjects.filter(function(subject) {
+
+        const isMinor =
+          String(subject.subjectType).trim().toUpperCase() === 'MINOR';
+
+        return !isUnitTest || !isMinor;
+
+      });
+
+      if (!data.students.length) {
+        message.textContent = 'No active students found in this class.';
+        return;
+      }
+
+      if (!eligibleSubjects.length) {
+        message.textContent = 'No eligible subjects found.';
+        return;
+      }
+
+      // Store loaded data and temporary entries
+      window.markbookNewEntryState = {
+        data: data,
+        academicYear: academicYear,
+        className: selectedClass,
+        examination: selectedExam,
+        subjects: eligibleSubjects,
+        values: {}
+      };
+
+      window.markbookNewEntryIndex = 0;
+
+      workspace.classList.remove('hidden');
+      window.markbookPushScreen('new-workspace');
+      renderNewEntryStudent(0);
+
+    }, function(error) {
+
+      button.disabled = false;
+      button.textContent = 'Load Students';
+
+      message.textContent =
+        error.message || 'Unable to load students.';
+
+    });
+
+  });
+
+
+// Render one student and all eligible subjects
+function renderNewEntryStudent(index) {
+  const state = window.markbookNewEntryState;
+  if (!state) return;
+  const students = state.data.students;
+
+  if (index < 0 || index >= students.length) return;
+
+  window.markbookNewEntryIndex = index;
+
+  const student = students[index];
+
+  const studentContainer =
+    document.getElementById('markbook-new-student');
+const studentSearchWrapper =
+  document.getElementById('markbook-new-search-wrapper');
+
+studentSearchWrapper.style.position = 'relative';
+
+let studentSelect =
+  studentSearchWrapper.querySelector('input');
+
+let studentSuggestions =
+  studentSearchWrapper.querySelector('.markbook-new-suggestions');
+
+if (!studentSelect) {
+  studentSelect = document.createElement('input');
+  studentSelect.type = 'search';
+  studentSelect.placeholder = 'Search student...';
+  studentSelect.style.width = '100%';
+  studentSelect.style.minWidth = '0';
+  studentSelect.style.boxSizing = 'border-box';
+  studentSelect.style.padding = '6px 9px';
+  studentSelect.style.minHeight = '32px';
+  studentSelect.style.fontSize = '13px';
+
+  studentSearchWrapper.appendChild(studentSelect);
+}
+
+if (!studentSuggestions) {
+  studentSuggestions = document.createElement('div');
+  studentSuggestions.className = 'markbook-new-suggestions';
+  studentSuggestions.style.display = 'none';
+  studentSuggestions.style.position = 'absolute';
+  studentSuggestions.style.top = '100%';
+  studentSuggestions.style.left = '0';
+  studentSuggestions.style.right = '0';
+  studentSuggestions.style.maxHeight = '220px';
+  studentSuggestions.style.overflowY = 'auto';
+  studentSuggestions.style.background = '#ffffff';
+  studentSuggestions.style.border = '1px solid #ccc';
+  studentSuggestions.style.borderRadius = '8px';
+  studentSuggestions.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+  studentSuggestions.style.zIndex = '999';
+
+  studentSearchWrapper.appendChild(studentSuggestions);
+}
+function showNewEntrySuggestions(searchText) {
+
+  studentSuggestions.innerHTML = '';
+
+  const query = searchText.trim().toLowerCase();
+  const students = window.markbookNewEntryState.data.students;
+
+  const matches = students
+    .map(function(student, index) {
+      return { student: student, index: index };
+    })
+    .filter(function(item) {
+      const name = item.student.studentName.toLowerCase();
+      const roll = String(item.student.rollNo || item.index + 1);
+
+      return name.includes(query) || roll.includes(query);
+    });
+
+  if (matches.length === 0) {
+    const empty = document.createElement('div');
+    empty.textContent = 'No student found';
+    empty.style.padding = '10px';
+    empty.style.color = '#777';
+    studentSuggestions.appendChild(empty);
+  }
+
+  matches.forEach(function(item) {
+
+    const option = document.createElement('div');
+
+    option.textContent = item.student.studentName;
+    option.style.padding = '10px';
+    option.style.cursor = 'pointer';
+    option.style.borderBottom = '1px solid #eee';
+    option.style.fontSize = '13px';
+
+    option.addEventListener('click', function() {
+      studentSuggestions.style.display = 'none';
+      studentSelect.value = '';
+      renderNewEntryStudent(item.index);
+    });
+
+    studentSuggestions.appendChild(option);
+  });
+
+  studentSuggestions.style.display = 'block';
+}
+
+if (!studentSelect.dataset.searchEventsAttached) {
+
+  studentSelect.addEventListener('input', function() {
+    showNewEntrySuggestions(this.value);
+  });
+
+  studentSelect.addEventListener('focus', function() {
+    showNewEntrySuggestions(this.value);
+  });
+
+  studentSelect.dataset.searchEventsAttached = 'true';
+}
+  if (!document.body.dataset.newMarkSearchOutsideAttached) {
+
+  document.addEventListener('click', function(event) {
+
+    const wrapper = document.getElementById(
+      'markbook-new-search-wrapper'
+    );
+
+    if (wrapper && !wrapper.contains(event.target)) {
+      const suggestions = wrapper.querySelector(
+        '.markbook-new-suggestions'
+      );
+
+      if (suggestions) {
+        suggestions.style.display = 'none';
+      }
+    }
+
+  });
+
+  document.body.dataset.newMarkSearchOutsideAttached = 'true';
+}
+  const progress =
+    document.getElementById('markbook-new-progress');
+
+  const previousButton =
+    document.getElementById('markbook-new-previous');
+
+  const nextButton =
+    document.getElementById('markbook-new-next');
+
+  studentContainer.innerHTML = '';
+
+  progress.textContent =
+    'Student ' + (index + 1) + ' of ' + students.length;
+
+  previousButton.disabled = index === 0;
+  nextButton.disabled = index === students.length - 1;
+
+  const heading = document.createElement('h3');
+
+  heading.textContent =
+    (student.rollNo || '') + ' ' + student.studentName;
+
+  studentContainer.appendChild(heading);
+
+  state.subjects.forEach(function(subject) {
+
+    const isMinor =
+      String(subject.subjectType).trim().toUpperCase() === 'MINOR';
+
+    const key = student.studentId + '|' + subject.subjectName;
+
+    const savedMark = state.data.marks.find(function(mark) {
+
+      return String(mark.studentId) === String(student.studentId) &&
+        mark.subjectName === subject.subjectName &&
+        mark.examination === state.examination;
+
+    });
+
+    // Use temporary value first, otherwise use saved value
+    let value = state.values[key];
+
+    if (value === undefined) {
+      value = isMinor
+        ? (savedMark ? savedMark.grade || '' : '')
+        : (savedMark ? savedMark.marks ?? '' : '');
+    }
+
+    const subjectRow = document.createElement('div');
+
+    subjectRow.style.padding = '12px 0';
+    subjectRow.style.borderBottom = '1px solid #ddd';
+
+    const label = document.createElement('label');
+
+    label.textContent = subject.subjectName;
+    label.style.display = 'block';
+    label.style.fontWeight = '600';
+    label.style.marginBottom = '8px';
+
+    let field;
+
+    if (isMinor) {
+
+      field = document.createElement('select');
+
+      ['', 'A', 'B', 'C', 'D'].forEach(function(grade) {
+
+        const option = document.createElement('option');
+
+        option.value = grade;
+        option.textContent = grade || 'Select Grade';
+
+        field.appendChild(option);
+
+      });
+
+      field.value = value;
+
+    } else {
+
+      field = document.createElement('input');
+
+      field.type = 'number';
+      field.min = '0';
+      field.step = '1';
+
+      const maxMarks =
+        state.examination === 'Unit Test 1' ||
+        state.examination === 'Unit Test 2' ? 20 : 80;
+
+      field.max = String(maxMarks);
+      field.placeholder = 'Enter marks / ' + maxMarks;
+      field.value = value;
+
+    }
+
+    field.style.width = '100%';
+    field.style.boxSizing = 'border-box';
+
+    function rememberValue() {
+      state.values[key] = field.value;
+    }
+
+    field.addEventListener('input', rememberValue);
+    field.addEventListener('change', rememberValue);
+
+    label.appendChild(field);
+    subjectRow.appendChild(label);
+
+    studentContainer.appendChild(subjectRow);
+
+  });
+
+  document.getElementById('markbook-new-message').textContent = '';
+
+window.scrollTo({
+  top: heading.getBoundingClientRect().top + window.scrollY - 10,
+  behavior: 'smooth'
+});
+
+}
+
+
+// Previous student
+document.getElementById('markbook-new-previous')
+  .addEventListener('click', function() {
+
+    renderNewEntryStudent(
+      window.markbookNewEntryIndex - 1
+    );
+
+  });
+
+
+// Next student
+document.getElementById('markbook-new-next')
+  .addEventListener('click', function() {
+
+    renderNewEntryStudent(
+      window.markbookNewEntryIndex + 1
+    );
+  });
+
+
+// Save Progress - New Multi-Subject Mark Entry
+document.getElementById('markbook-new-save')
+  .addEventListener('click', function() {
+
+    const button = this;
+    const message = document.getElementById('markbook-new-message');
+    const state = window.markbookNewEntryState;
+
+    if (!state) return;
+
+    const saveJobs = [];
+
+    // Prepare all subjects for one batch request.
+    for (const subject of state.subjects) {
+
+      const isMinor =
+        String(subject.subjectType).trim().toUpperCase() === 'MINOR';
+
+      const studentsToSave = [];
+
+      for (const student of state.data.students) {
+
+        const key = student.studentId + '|' + subject.subjectName;
+        const value = state.values[key];
+
+        // Ignore untouched or blank fields.
+        if (value === undefined || String(value).trim() === '') {
+          continue;
+        }
+
+        const studentData = {
+          studentId: student.studentId,
+          studentName: student.studentName,
+          rollNo: student.rollNo
+        };
+
+        if (isMinor) {
+
+          const grade = String(value).trim().toUpperCase();
+
+          if (!['A', 'B', 'C', 'D'].includes(grade)) {
+            message.textContent =
+              'Invalid grade for ' + student.studentName;
+            return;
+          }
+
+          studentData.grade = grade;
+
+        } else {
+
+          const marks = Number(value);
+          const maxMarks =
+            state.examination === 'Unit Test 1' ||
+            state.examination === 'Unit Test 2' ? 20 : 80;
+
+          if (!Number.isInteger(marks) ||
+              marks < 0 || marks > maxMarks) {
+
+            message.textContent =
+              'Invalid marks for ' + student.studentName +
+              ' in ' + subject.subjectName;
+            return;
+          }
+
+          studentData.marks = marks;
+        }
+
+        studentsToSave.push(studentData);
+      }
+
+      if (studentsToSave.length > 0) {
+        saveJobs.push({
+          subjectName: subject.subjectName,
+          students: studentsToSave
+        });
+      }
+    }
+
+    if (saveJobs.length === 0) {
+      message.textContent = 'No new marks to save.';
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = 'Saving...';
+    message.textContent = 'Saving all subjects...';
+
+    // Send ALL subjects in ONE server request.
+    const payload = {
+      academicYear: state.academicYear,
+      teacherId: window.markbookTeacher.teacherId,
+      className: state.className,
+      examination: state.examination,
+      subjects: saveJobs
+    };
+
+    callServer('saveMarkbookProgress', [payload], function(result) {
+
+      const savedCount = result.savedCount || 0;
+      const updatedCount = result.updatedCount || 0;
+
+      // Update local saved marks after successful batch saving.
+      saveJobs.forEach(function(job) {
+
+        job.students.forEach(function(student) {
+
+          const key = student.studentId + '|' + job.subjectName;
+
+          const existingIndex = state.data.marks.findIndex(function(mark) {
+            return String(mark.studentId) === String(student.studentId) &&
+              mark.subjectName === job.subjectName &&
+              mark.examination === state.examination;
+          });
+
+          const savedMark = {
+            studentId: student.studentId,
+            subjectName: job.subjectName,
+            examination: state.examination,
+            marks: student.marks ?? '',
+            grade: student.grade ?? ''
+          };
+
+          if (existingIndex >= 0) {
+            state.data.marks[existingIndex] = savedMark;
+          } else {
+            state.data.marks.push(savedMark);
+          }
+
+          delete state.values[key];
+        });
+      });
+
+      button.disabled = false;
+      button.textContent = 'Save Progress';
+
+      message.textContent =
+        'Progress saved successfully! New: ' +
+        savedCount + ', Updated: ' + updatedCount;
+
+    }, function(error) {
+
+      button.disabled = false;
+      button.textContent = 'Save Progress';
+
+      message.textContent =
+        'Saving failed: ' + error.message;
+
+    });
+  });
 
 </script>
  </body>
