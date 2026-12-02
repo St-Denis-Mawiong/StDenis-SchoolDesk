@@ -1,0 +1,3083 @@
+
+const DATABASE_NAME = 'SchoolDesk_Test_Database';
+
+
+
+const STUDENT_PHOTOS_FOLDER_ID = '1fvxt6_x3F1isJd427SsHC_SBAxGKpPYO';
+const STUDENT_DOCUMENTS_FOLDER_ID = '1aZ1MRtiV0Mj6QuEdf0cLy3vSt6u0J6pq';
+function doGet(e) {
+  const p = e && e.parameter ? e.parameter : {};
+
+  if (p.api === 'schoolDesk') {
+    let result;
+
+    try {
+      if (p.action === 'getAppData') {
+        result = getAppData();
+      
+} else if (p.action === 'setupDatabase') {
+  result = setupDatabase();
+
+} else if (
+  p.action === 'getPhotoUploadStatus' ||
+  p.action === 'getStudentDocumentUploadStatus'
+) {
+  const statusArgs = JSON.parse(p.args || '[]');
+  const token = p.token || statusArgs[0] || '';
+
+  const cacheKey =
+    (p.action === 'getPhotoUploadStatus'
+      ? 'photoUpload_'
+      : 'documentUpload_') + token;
+
+  const cached = token
+    ? CacheService.getScriptCache().get(cacheKey)
+    : null;
+
+  result = cached
+    ? JSON.parse(cached)
+    : { pending: true };
+
+} else {
+  const args = JSON.parse(p.args || '[]');
+
+      
+      if (p.action === 'moveStudentToDropbox') {
+  result = moveStudentToDropbox(args[0]);
+    } else if (p.action === 'saveStudent') {
+  result = saveStudent(args[0]);
+    } else if (p.action === 'issueTC') {
+      result = issueTransferCertificate(args[0]);
+    } else if (p.action === 'getIssuedTCs') {
+     result = getIssuedTCs();
+    } else if (p.action === 'saveClass') {
+      result = saveClass(args[0]);
+    } else if (p.action === 'savePromotion') {
+        result = savePromotionChanges(args[0]);
+    } else if (p.action === 'applyPromotion') {
+        result = applyPromotionChanges(args[0]);
+    } else if (p.action === 'saveAttendance') {
+          result = saveAttendance(args[0]);
+    } else if (p.action === 'saveSchoolHoliday') {
+          result = saveSchoolHoliday(args[0], args[1]);
+    } else if (p.action === 'uploadStudentPhoto') {
+       result = uploadStudentPhoto(args[0], args[1]);
+    } else if (p.action === 'getStudentPhoto') {
+      result = getStudentPhoto(args[0]);
+
+    } else if (p.action === 'getOrCreateStudentDocumentFolder') {
+  result = getOrCreateStudentDocumentFolder(args[0], args[1]);
+    } else if (p.action === 'uploadStudentDocument') {
+  result = uploadStudentDocument(
+    args[0],
+    args[1],
+    args[2],
+    args[3],
+    args[4]
+  );
+} else if (p.action === 'getStudentDocuments') {
+  result = getStudentDocuments(args[0]);
+
+} else if (p.action === 'getMarkbookData') {
+  result = getMarkbookData();
+} else if (p.action === 'getCurrentAcademicYear') {
+  result = getCurrentAcademicYear();
+  } else if (p.action === 'getMarkbookRegister') {
+  result = getMarkbookRegister(args[0]);
+} else if (p.action === 'getTeacherAccess') {
+  result = getTeacherAccess(args[0]);
+ } else if (p.action === 'saveMarkbookMarks') {
+  result = saveMarkbookMarks(args[0]);
+
+} else if (p.action === 'saveMarkbookProgress') {
+  result = saveMarkbookProgress(args[0]);
+} else if (p.action === 'getMarkbookSaveStatus') {
+  result = getMarkbookSaveStatus(args[0]);
+} else {
+  throw new Error('Unknown action: ' + p.action);
+}
+      }
+    } catch (err) {
+      result = {
+        success: false,
+        error: err.message
+      };
+    }
+
+    const json = JSON.stringify(result);
+    const callback = p.callback;
+
+    if (callback && /^[a-zA-Z_$][0-9a-zA-Z_$]*$/.test(callback)) {
+      return ContentService
+        .createTextOutput(callback + '(' + json + ');')
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+
+    return ContentService
+      .createTextOutput(json)
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('SchoolDesk')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function doPost(e) {
+  let requestId = '';
+
+  try {
+    const body = JSON.parse(e.postData.contents);
+
+    if (
+      body.api !== 'schoolDesk' ||
+      body.action !== 'saveMarkbookProgress'
+    ) {
+      throw new Error('Invalid POST action.');
+    }
+
+    requestId = String(body.requestId || '');
+
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(requestId)) {
+      throw new Error('Invalid request ID.');
+    }
+
+    const result = saveMarkbookProgress(body.args[0]);
+
+    CacheService.getScriptCache().put(
+      'markbook_save_' + requestId,
+      JSON.stringify(result),
+      300
+    );
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ received: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch (error) {
+    if (requestId) {
+      CacheService.getScriptCache().put(
+        'markbook_save_' + requestId,
+        JSON.stringify({
+          success: false,
+          error: error.message
+        }),
+        300
+      );
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        success: false,
+        error: error.message
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+function getMarkbookSaveStatus(requestId) {
+  requestId = String(requestId || '');
+
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(requestId)) {
+    return {
+      success: false,
+      error: 'Invalid request ID.'
+    };
+  }
+
+  const cached = CacheService.getScriptCache().get(
+    'markbook_save_' + requestId
+  );
+
+  if (!cached) {
+    return {
+      success: true,
+      pending: true
+    };
+  }
+
+  return {
+    success: true,
+    pending: false,
+    result: JSON.parse(cached)
+  };
+}
+function getDatabase() {
+  const props = PropertiesService.getScriptProperties();
+  let spreadsheetId = props.getProperty('SCHOOLDESK_DATABASE_ID');
+
+  // Reuse the saved spreadsheet ID on future requests.
+  if (spreadsheetId) {
+    try {
+      return SpreadsheetApp.openById(spreadsheetId);
+    } catch (err) {
+      // If the saved ID no longer works, search again.
+      props.deleteProperty('SCHOOLDESK_DATABASE_ID');
+    }
+  }
+
+  // First-time lookup, or recovery if the saved ID stops working.
+  const files = DriveApp.getFilesByName(DATABASE_NAME);
+
+  while (files.hasNext()) {
+    const file = files.next();
+
+    if (file.getMimeType() === MimeType.GOOGLE_SHEETS) {
+      props.setProperty('SCHOOLDESK_DATABASE_ID', file.getId());
+      return SpreadsheetApp.openById(file.getId());
+    }
+  }
+
+  throw new Error(
+    'Cannot find ' + DATABASE_NAME +
+    '. Check its name in Google Drive.'
+  );
+}
+
+function setupDatabase() {
+  const db = getDatabase();
+
+  const definitions = {
+    
+Students: [
+  'StudentID', 'Name', 'Class', 'Gender',
+  'DateOfBirth', 'Guardian', 'Phone', 'Status', 'PhotoURL'
+],
+
+    Classes: [
+      'ClassID', 'ClassName', 'Teacher', 'Room'
+    ],
+    Attendance: [
+      'AttendanceID', 'Date', 'StudentID',
+      'StudentName', 'Class', 'Status', 'Remarks'
+    ],
+
+    StudentDocuments: [
+  'DocumentID',
+  'StudentID',
+  'StudentName',
+  'DocumentName',
+  'DocumentType',
+  'DriveFileID',
+  'FileURL',
+  'UploadedAt'
+],
+      Holidays: [
+      'HolidayID',
+      'Date',
+      'HolidayName',
+      'CreatedAt'
+    ],
+
+    PromotionHistory: [
+      'PromotionID',
+      'StudentID',
+      'RollNo',
+      'StudentName',
+      'FromClass',
+      'ToClass',
+      'Decision',
+      'AcademicYear',
+      'SavedAt'
+    ],
+    
+TC_Students: [
+  'TC_ID',
+  'StudentID',
+  'StudentName',
+  'AdmissionNumber',
+  'FatherName',
+  'MotherName',
+  'Address',
+  'DateOfBirth',
+  'AdmissionDate',
+  'LastClass',
+  'AcademicYear',
+  'DateOfLeaving',
+  'Decision',
+  'NextClass',
+  'ReasonForLeaving',
+  'FeesPaid',
+  'FinesAndCharacter',
+  'Remarks',
+  'IssuedAt'
+]
+  };
+
+  Object.keys(definitions).forEach(function (name) {
+    let sheet = db.getSheetByName(name);
+
+    if (!sheet) {
+      sheet = db.insertSheet(name);
+    }
+
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(definitions[name]);
+      sheet.setFrozenRows(1);
+    }
+  });
+
+  return {
+    success: true,
+    message: 'St. Denis Database is ready.',
+    spreadsheetName: db.getName(),
+    sheets: Object.keys(definitions)
+  };
+}
+
+function getAppData() {
+  const db = getDatabase();
+
+  function readSheet(name) {
+    const sheet = db.getSheetByName(name);
+    if (!sheet || sheet.getLastRow() < 2) return [];
+
+    const values = sheet.getDataRange().getDisplayValues();
+    const headers = values.shift();
+
+    return values
+      .filter(function (row) {
+        return row.some(function (cell) {
+          return cell !== '';
+        });
+      })
+      .map(function (row) {
+        const record = {};
+        headers.forEach(function (header, i) {
+          record[header] = row[i];
+        });
+        return record;
+      });
+  }
+
+  return {
+    students: readSheet('Students'),
+classes: readSheet('Classes'),
+attendance: readSheet('Attendance'),
+holidays: readSheet('Holidays')
+  };
+}
+
+function saveStudent(student) {
+  if (!student || !String(student.Name || '').trim()) {
+    throw new Error('Student name is required.');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const sheet = getDatabase().getSheetByName('Students');
+    const id = String(student.StudentID || '').trim()
+      || Utilities.getUuid();
+
+    const rows = sheet.getDataRange().getValues();
+    const headers = rows[0];
+    const idColumn = headers.indexOf('StudentID');
+    let rowNumber = -1;
+
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][idColumn]) === id) {
+        rowNumber = i + 1;
+        break;
+      }
+    }
+
+    const record = {
+  StudentID: id,
+  RollNo: String(student.RollNo || ''),
+  Name: String(student.Name || '').trim(),
+  Class: String(student.Class || ''),
+  Gender: String(student.Gender || ''),
+  DateOfBirth: String(student.DateOfBirth || ''),
+  Guardian: String(student.Guardian || ''),
+  Phone: String(student.Phone || ''),
+  Status: String(student.Status || 'Active'),
+  PhotoURL: String(student.PhotoURL || '')
+};
+
+if (rowNumber !== -1 && !record.PhotoURL) {
+  record.PhotoURL = String(
+    rows[rowNumber - 1][headers.indexOf('PhotoURL')] || ''
+  );
+}
+
+    const values = headers.map(function (header) {
+      return record[header] === undefined ? '' : record[header];
+    });
+
+    if (rowNumber === -1) {
+      sheet.appendRow(values);
+    } else {
+      sheet.getRange(rowNumber, 1, 1, values.length)
+        .setValues([values]);
+    }
+
+    return { success: true, student: record };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+function saveClass(classRecord) {
+  if (!classRecord || !String(classRecord.ClassName || '').trim()) {
+    throw new Error('Donkam iaka kyrteng jong ka Class');
+  }
+
+  const ss = getDatabase();
+  const classSheet = ss.getSheetByName('Classes');
+
+  if (!classSheet) {
+    throw new Error('Classes sheet not found.');
+  }
+
+  const id = String(classRecord.ClassID || '').trim()
+    || Utilities.getUuid();
+
+  const rows = classSheet.getDataRange().getValues();
+  const headers = rows[0];
+  const idColumn = headers.indexOf('ClassID');
+  const nameColumn = headers.indexOf('ClassName');
+
+  if (idColumn === -1 || nameColumn === -1) {
+    throw new Error('ClassID or ClassName column not found.');
+  }
+
+  let rowNumber = -1;
+  let oldClassName = '';
+
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][idColumn]) === id) {
+      rowNumber = i + 1;
+      oldClassName = String(rows[i][nameColumn] || '').trim();
+      break;
+    }
+  }
+
+  const newClassName = String(classRecord.ClassName).trim();
+
+  // Prevent two classes from having the same name.
+  for (let i = 1; i < rows.length; i++) {
+    if (
+      String(rows[i][idColumn]) !== id &&
+      String(rows[i][nameColumn] || '').trim().toLowerCase() ===
+        newClassName.toLowerCase()
+    ) {
+      throw new Error('This class name already exists.');
+    }
+  }
+
+  const record = {
+    ClassID: id,
+    ClassName: newClassName,
+    Teacher: String(classRecord.Teacher || '').trim(),
+    Room: String(classRecord.Room || '')
+  };
+
+  const values = headers.map(function(header) {
+    return record[header] === undefined ? '' : record[header];
+  });
+
+  if (rowNumber === -1) {
+    classSheet.appendRow(values);
+  } else {
+    classSheet.getRange(rowNumber, 1, 1, values.length)
+      .setValues([values]);
+  }
+
+  // If a class was renamed, keep its students linked to the new name.
+  if (rowNumber !== -1 && oldClassName !== newClassName) {
+    const studentSheet = ss.getSheetByName('Students');
+
+    if (studentSheet) {
+      const studentRows = studentSheet.getDataRange().getValues();
+      const studentHeaders = studentRows[0];
+      const studentClassColumn = studentHeaders.indexOf('Class');
+
+      if (studentClassColumn !== -1) {
+        for (let i = 1; i < studentRows.length; i++) {
+          if (
+            String(studentRows[i][studentClassColumn] || '').trim() ===
+            oldClassName
+          ) {
+            studentSheet.getRange(i + 1, studentClassColumn + 1)
+              .setValue(newClassName);
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    success: true,
+    classRecord: record
+  };
+}
+
+
+function saveAttendance(records) {
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new Error('Ym don attendance record.');
+  }
+
+  const allowed = ['Present', 'Absent', 'Late'];
+  const sheet = getDatabase().getSheetByName('Attendance');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const rows = sheet.getDataRange().getValues();
+    const headers = rows[0];
+    const existing = {};
+
+    const idColumn = headers.indexOf('AttendanceID');
+    for (let i = 1; i < rows.length; i++) {
+      existing[String(rows[i][idColumn])] = i + 1;
+    }
+
+    records.forEach(function (item) {
+      if (!allowed.includes(item.Status)) {
+        throw new Error('Attendance must be Present, Absent or Late.');
+      }
+      if (!item.StudentID || !item.Date) {
+        throw new Error('Donkam ia u Pen Number.');
+      }
+    });
+
+    records.forEach(function (item) {
+      const id = String(item.Date) + '_' + String(item.StudentID);
+      const record = {
+        AttendanceID: id,
+        Date: String(item.Date),
+        StudentID: String(item.StudentID),
+        StudentName: String(item.StudentName || ''),
+        Class: String(item.Class || ''),
+        Status: String(item.Status),
+        Remarks: String(item.Remarks || '')
+      };
+
+      const values = headers.map(function (header) {
+        return record[header] === undefined ? '' : record[header];
+      });
+
+      if (existing[id]) {
+        sheet.getRange(existing[id], 1, 1, values.length)
+          .setValues([values]);
+      } else {
+        sheet.appendRow(values);
+        existing[id] = sheet.getLastRow();
+      }
+    });
+
+    return {
+      success: true,
+      savedCount: records.length,
+      message: 'Attendance lah saved sha Database jong kaa skul.'
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function doPost(e) {
+  let payload = null;
+
+  try {
+    payload = JSON.parse(e.parameter.payload || '{}');
+
+    const action = payload.action;
+    let result;
+
+    if (action === 'saveStudent') {
+      result = saveStudent(payload.args[0]);
+    } else if (action === 'saveClass') {
+      result = saveClass(payload.args[0]);
+    } else if (action === 'saveAttendance') {
+      result = saveAttendance(payload.args[0]);
+    
+} else if (action === 'uploadStudentPhoto') {
+  result = uploadStudentPhoto(
+    payload.args[0],
+    payload.args[1]
+  );
+} else if (action === 'uploadStudentDocument') {
+  result = uploadStudentDocument(
+    payload.args[0],
+    payload.args[1],
+    payload.args[2],
+    payload.args[3],
+    payload.args[4]
+  );
+} else {
+  throw new Error('Unknown action: ' + action);
+}
+
+
+    if (
+  (action === 'uploadStudentPhoto' ||
+   action === 'uploadStudentDocument') &&
+  payload.token
+) {
+  const cacheKey =
+    (action === 'uploadStudentPhoto'
+      ? 'photoUpload_'
+      : 'documentUpload_') + payload.token;
+
+  CacheService.getScriptCache().put(
+    cacheKey,
+    JSON.stringify(result),
+    600
+  );
+}
+
+    return ContentService
+      .createTextOutput(JSON.stringify(result))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch (err) {
+    const errorResult = {
+      success: false,
+      error: err.message
+    };
+
+   
+if (
+  payload &&
+  (payload.action === 'uploadStudentPhoto' ||
+   payload.action === 'uploadStudentDocument') &&
+  payload.token
+) {
+  const cacheKey =
+    (payload.action === 'uploadStudentPhoto'
+      ? 'photoUpload_'
+      : 'documentUpload_') + payload.token;
+
+  CacheService.getScriptCache().put(
+    cacheKey,
+    JSON.stringify(errorResult),
+    600
+  );
+}
+
+
+    return ContentService
+      .createTextOutput(JSON.stringify(errorResult))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function uploadStudentPhoto(dataUrl, fileName) {
+  if (!dataUrl) {
+    throw new Error('Please select a student photo.');
+  }
+
+  const folder = DriveApp.getFolderById(STUDENT_PHOTOS_FOLDER_ID);
+
+  const parts = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+
+  if (!parts) {
+    throw new Error('Invalid image data.');
+  }
+
+  const bytes = Utilities.base64Decode(parts[2]);
+  const blob = Utilities.newBlob(
+    bytes,
+    parts[1],
+    fileName || 'student-photo'
+  );
+
+  const file = folder.createFile(blob);
+
+  return {
+    success: true,
+    url: file.getUrl(),
+    fileId: file.getId()
+  };
+}
+
+function getStudentPhoto(fileId) {
+  fileId = String(fileId || '').trim();
+
+  if (!fileId) {
+    throw new Error('Student photo ID is missing.');
+  }
+
+  const file = DriveApp.getFileById(fileId);
+
+  // Only serve files stored in the student photos folder.
+  const parents = file.getParents();
+  let allowed = false;
+
+  while (parents.hasNext()) {
+    if (parents.next().getId() === STUDENT_PHOTOS_FOLDER_ID) {
+      allowed = true;
+      break;
+    }
+  }
+
+  if (!allowed) {
+    throw new Error('This file is not in the student photos folder.');
+  }
+
+  const blob = file.getBlob();
+  const mimeType = blob.getContentType();
+
+  if (!/^image\/(jpeg|png|gif|webp)$/.test(mimeType)) {
+    throw new Error('The selected file is not a supported image.');
+  }
+
+  return {
+    success: true,
+    dataUrl: 'data:' + mimeType + ';base64,' +
+      Utilities.base64Encode(blob.getBytes())
+  };
+}
+
+
+function testDrivePermission() {
+  const folder = DriveApp.getFolderById(STUDENT_PHOTOS_FOLDER_ID);
+  Logger.log(folder.getName());
+}
+
+function testDriveCreatePermission() {
+  const folder = DriveApp.getFolderById(STUDENT_PHOTOS_FOLDER_ID);
+
+  const file = folder.createFile(
+    'SchoolDesk_Permission_Test.txt',
+    'Temporary permission test'
+  );
+
+  file.setTrashed(true);
+
+  Logger.log('Drive file creation permission works.');
+}
+function getOrCreateStudentDocumentFolder(studentId, studentName) {
+  if (!studentId) {
+    throw new Error('Student ID is required.');
+  }
+
+  if (!studentName) {
+    throw new Error('Student name is required.');
+  }
+
+  const mainFolder = DriveApp.getFolderById(
+    STUDENT_DOCUMENTS_FOLDER_ID
+  );
+
+  const folderName = String(studentName).trim();
+  const folderDescription = 'SchoolDesk StudentID: ' + studentId;
+
+  const folders = mainFolder.getFoldersByName(folderName);
+
+  while (folders.hasNext()) {
+    const folder = folders.next();
+
+    if (folder.getDescription() === folderDescription) {
+      return {
+        success: true,
+        folderId: folder.getId(),
+        folderName: folderName
+      };
+    }
+  }
+
+  const newFolder = mainFolder.createFolder(folderName);
+  newFolder.setDescription(folderDescription);
+
+  return {
+    success: true,
+    folderId: newFolder.getId(),
+    folderName: folderName
+  };
+}
+function testStudentDocumentFolder() {
+  let testFolderId = '';
+
+  try {
+    const testId = 'SCHOOLDESK-TEST-001';
+    const testName = 'SchoolDesk Test Student - DELETE ME';
+
+    const first = getOrCreateStudentDocumentFolder(
+      testId,
+      testName
+    );
+
+    testFolderId = first.folderId;
+
+    const second = getOrCreateStudentDocumentFolder(
+      testId,
+      testName
+    );
+
+    if (first.folderId !== second.folderId) {
+      throw new Error('The function created two different folders.');
+    }
+
+    Logger.log('PASS: Student folder created.');
+    Logger.log('PASS: Existing folder reused correctly.');
+    Logger.log('PASS: Folder ID: ' + testFolderId);
+
+  } finally {
+    if (testFolderId) {
+      DriveApp.getFolderById(testFolderId).setTrashed(true);
+      Logger.log('Temporary test folder moved to Trash.');
+    }
+  }
+}
+
+function uploadStudentDocument(
+  studentId,
+  studentName,
+  documentName,
+  documentType,
+  dataUrl
+) {
+  if (!studentId || !studentName) {
+    throw new Error('Student ID and name are required.');
+  }
+
+  if (!documentName || !dataUrl) {
+    throw new Error('Please select a document.');
+  }
+
+  const allowedTypes = {
+    'application/pdf': 'pdf',
+    'image/jpeg': 'jpg',
+    'image/png': 'png'
+  };
+
+  const parts = dataUrl.match(
+    /^data:([^;]+);base64,(.+)$/
+  );
+
+  if (!parts) {
+    throw new Error('Invalid document data.');
+  }
+
+  const mimeType = parts[1].toLowerCase();
+
+  if (!allowedTypes[mimeType]) {
+    throw new Error(
+      'Only PDF, JPG, JPEG, and PNG files are allowed.'
+    );
+  }
+
+  const extension = String(documentName)
+    .split('.')
+    .pop()
+    .toLowerCase();
+
+  if (!['pdf', 'jpg', 'jpeg', 'png'].includes(extension)) {
+    throw new Error(
+      'The file name must end in PDF, JPG, JPEG, or PNG.'
+    );
+  }
+
+  const bytes = Utilities.base64Decode(parts[2]);
+
+  const blob = Utilities.newBlob(
+    bytes,
+    mimeType,
+    documentName
+  );
+
+  const folderInfo = getOrCreateStudentDocumentFolder(
+    studentId,
+    studentName
+  );
+
+  const folder = DriveApp.getFolderById(
+    folderInfo.folderId
+  );
+
+  const db = getDatabase();
+  const sheet = db.getSheetByName('StudentDocuments');
+
+  if (!sheet) {
+    throw new Error(
+      'StudentDocuments sheet was not found.'
+    );
+  }
+
+  const lastRow = sheet.getLastRow();
+
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn())
+    .getValues()[0]
+    .map(value => String(value).trim());
+
+  const col = {};
+  headers.forEach((header, index) => {
+    col[header] = index;
+  });
+
+  const requiredHeaders = [
+    'DocumentID',
+    'StudentID',
+    'StudentName',
+    'DocumentName',
+    'DocumentType',
+    'DriveFileID',
+    'FileURL',
+    'UploadedAt'
+  ];
+
+  const missingHeaders = requiredHeaders.filter(
+    header => col[header] === undefined
+  );
+
+  if (missingHeaders.length) {
+    throw new Error(
+      'Missing StudentDocuments columns: ' +
+      missingHeaders.join(', ')
+    );
+  }
+
+  const normalizedStudentId = String(studentId).trim();
+  const normalizedType = String(documentType || 'Other')
+    .trim()
+    .toLowerCase();
+
+  let existingRow = 0;
+  let oldFileId = '';
+
+  if (lastRow >= 2) {
+    const rows = sheet.getRange(
+      2, 1, lastRow - 1, headers.length
+    ).getValues();
+
+    for (let i = 0; i < rows.length; i++) {
+      const rowStudentId = String(
+        rows[i][col.StudentID] || ''
+      ).trim();
+
+      const rowType = String(
+        rows[i][col.DocumentType] || 'Other'
+      ).trim().toLowerCase();
+
+      if (
+        rowStudentId === normalizedStudentId &&
+        rowType === normalizedType
+      ) {
+        existingRow = i + 2;
+        oldFileId = String(
+          rows[i][col.DriveFileID] || ''
+        ).trim();
+        break;
+      }
+    }
+  }
+
+  // Upload the new file before touching the old one.
+  const newFile = folder.createFile(blob);
+
+  try {
+    const documentId = existingRow
+      ? String(
+          sheet.getRange(
+            existingRow, col.DocumentID + 1
+          ).getValue()
+        )
+      : Utilities.getUuid();
+
+    const record = {
+      DocumentID: documentId,
+      StudentID: normalizedStudentId,
+      StudentName: String(studentName),
+      DocumentName: String(documentName),
+      DocumentType: String(documentType || 'Other'),
+      DriveFileID: newFile.getId(),
+      FileURL: newFile.getUrl(),
+      UploadedAt: new Date()
+    };
+
+    if (existingRow) {
+      headers.forEach((header, index) => {
+        if (Object.prototype.hasOwnProperty.call(record, header)) {
+          sheet.getRange(existingRow, index + 1)
+            .setValue(record[header]);
+        }
+      });
+    } else {
+      sheet.appendRow(
+        headers.map(header =>
+          Object.prototype.hasOwnProperty.call(record, header)
+            ? record[header]
+            : ''
+        )
+      );
+    }
+
+    // Only trash the old file after the new record is saved.
+    if (oldFileId && oldFileId !== newFile.getId()) {
+      try {
+        DriveApp.getFileById(oldFileId).setTrashed(true);
+      } catch (cleanupError) {
+        console.error(
+          'New document saved, but old file could not be trashed: ' +
+          cleanupError.message
+        );
+      }
+    }
+
+    return {
+      success: true,
+      message: existingRow
+        ? 'Student document replaced successfully.'
+        : 'Student document uploaded successfully.',
+      documentId: documentId,
+      fileId: newFile.getId(),
+      fileUrl: newFile.getUrl(),
+      documentName: documentName
+    };
+
+  } catch (err) {
+    // If saving the database record fails, keep the old file
+    // and remove the newly uploaded file.
+    try {
+      newFile.setTrashed(true);
+    } catch (cleanupError) {
+      console.error(cleanupError.message);
+    }
+
+    throw err;
+  }
+}
+
+
+
+function getStudentDocuments(studentId) {
+  if (!studentId) {
+    throw new Error('Student ID is required.');
+  }
+
+  const db = getDatabase();
+  const sheet = db.getSheetByName('StudentDocuments');
+
+  if (!sheet) {
+    throw new Error('StudentDocuments sheet was not found.');
+  }
+
+  const data = sheet.getDataRange().getValues();
+
+  if (data.length < 2) {
+    return {
+      success: true,
+      documents: []
+    };
+  }
+
+  const headers = data[0].map(h => String(h).trim());
+
+  const studentIdCol = headers.indexOf('StudentID');
+  const documentIdCol = headers.indexOf('DocumentID');
+  const nameCol = headers.indexOf('DocumentName');
+  const typeCol = headers.indexOf('DocumentType');
+  const fileIdCol = headers.indexOf('DriveFileID');
+  const urlCol = headers.indexOf('FileURL');
+  const dateCol = headers.indexOf('UploadedAt');
+
+  if (
+    studentIdCol < 0 ||
+    documentIdCol < 0 ||
+    nameCol < 0 ||
+    typeCol < 0 ||
+    fileIdCol < 0 ||
+    urlCol < 0 ||
+    dateCol < 0
+  ) {
+    throw new Error('StudentDocuments columns are missing.');
+  }
+
+  const documents = [];
+
+  for (let i = 1; i < data.length; i++) {
+    const row = data[i];
+
+    if (
+      String(row[studentIdCol]).trim() !==
+      String(studentId).trim()
+    ) {
+      continue;
+    }
+
+    const fileId = String(row[fileIdCol] || '').trim();
+
+    // Skip records whose Drive file is missing or in Trash.
+    try {
+      if (!fileId) continue;
+
+      const file = DriveApp.getFileById(fileId);
+
+      if (file.isTrashed()) continue;
+
+      documents.push({
+        documentId: String(row[documentIdCol]),
+        name: String(row[nameCol]),
+        type: String(row[typeCol] || 'Other'),
+        url: String(row[urlCol]),
+        uploadedAt: row[dateCol] instanceof Date
+          ? row[dateCol].toISOString()
+          : String(row[dateCol] || '')
+      });
+
+    } catch (err) {
+      // The file may have been permanently deleted or be inaccessible.
+      console.warn(
+        'Skipping unavailable student document: ' + fileId
+      );
+    }
+  }
+
+  return {
+    success: true,
+    documents: documents
+  };
+}
+
+function diagnoseMissingStudentPhotos() {
+    const db = getDatabase();
+  const sheet = db.getSheetByName('Students');
+
+  if (!sheet) {
+    throw new Error('Students sheet was not found.');
+  }
+
+  const rows = sheet.getDataRange().getDisplayValues();
+
+  if (rows.length < 2) {
+    Logger.log('No student records found.');
+    return;
+  }
+
+  const headers = rows[0];
+  const idCol = headers.indexOf('StudentID');
+  const nameCol = headers.indexOf('Name');
+  const photoCol = headers.indexOf('PhotoURL');
+
+  if (nameCol < 0 || photoCol < 0) {
+    throw new Error('Name or PhotoURL column is missing.');
+  }
+
+  const missingPhotos = rows.slice(1)
+    .filter(row => row[nameCol] && !row[photoCol])
+    .map(row => ({
+      studentID: idCol >= 0 ? row[idCol] : '',
+      name: row[nameCol]
+    }));
+
+  const folder = DriveApp.getFolderById(
+    STUDENT_PHOTOS_FOLDER_ID
+  );
+
+  const files = [];
+  const iterator = folder.getFiles();
+
+  while (iterator.hasNext()) {
+    const file = iterator.next();
+
+    if (!file.isTrashed()) {
+      files.push({
+        name: file.getName(),
+        fileId: file.getId()
+      });
+    }
+  }
+
+  Logger.log('=== STUDENTS WITH MISSING PHOTOURL ===');
+  Logger.log(JSON.stringify(missingPhotos, null, 2));
+  Logger.log('Missing PhotoURL count: ' + missingPhotos.length);
+
+  Logger.log('=== FILES IN STUDENT PHOTOS FOLDER ===');
+  Logger.log(JSON.stringify(files, null, 2));
+  Logger.log('Photo file count: ' + files.length);
+}
+function saveSchoolHoliday(date, holidayName) {
+date = String(date || '').trim();
+holidayName = String(holidayName || 'School Holiday').trim();
+
+if (!date) {
+throw new Error('Please select a holiday date.');
+}
+
+if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+throw new Error('Invalid holiday date.');
+}
+
+const db = getDatabase();
+const sheet = db.getSheetByName('Holidays');
+
+if (!sheet) {
+throw new Error('Holidays sheet not found. Run setupDatabase first.');
+}
+
+const lastRow = sheet.getLastRow();
+
+if (lastRow >= 2) {
+const dates = sheet.getRange(2, 2, lastRow - 1, 1)
+.getDisplayValues()
+.flat();
+
+if (dates.includes(date)) {
+  return {
+    success: true,
+    message: 'This date is already marked as a school holiday.'
+  };
+}
+
+}
+
+sheet.appendRow([
+Utilities.getUuid(),
+date,
+holidayName,
+new Date()
+]);
+
+return {
+success: true,
+message: 'School holiday saved successfully.'
+};
+}
+
+
+
+function savePromotionChanges(records) {
+  const db = getDatabase();
+  const sheet = db.getSheetByName('PromotionHistory');
+
+  if (!sheet) {
+    throw new Error(
+      'PromotionHistory sheet not found.'
+    );
+  }
+
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new Error('No promotion decisions were provided.');
+  }
+
+  const academicYear = String(
+    records[0].AcademicYear || ''
+  ).trim();
+
+  if (!academicYear) {
+    throw new Error('Please enter the academic year.');
+  }
+
+  const nextClass = {
+    'Class VI': 'Class VII',
+    'Class VII': 'Class VIII',
+    'Class VIII': 'Class IX',
+    'Class IX': 'Class X'
+  };
+
+  // Validate every record before saving anything.
+  records.forEach(function (record) {
+    if (!record.StudentID) {
+      throw new Error('A student is missing a PEN number.');
+    }
+
+    if (
+      String(record.AcademicYear || '').trim() !==
+      academicYear
+    ) {
+      throw new Error(
+        'All records must use the same academic year.'
+      );
+    }
+
+    const fromClass = String(
+      record.FromClass || ''
+    ).trim();
+
+    if (
+      record.Decision === 'Promote' &&
+      !nextClass[fromClass]
+    ) {
+      throw new Error(
+        'Cannot promote ' + fromClass +
+        '. Only Classes VI to IX can be promoted.'
+      );
+    }
+
+    if (
+      record.Decision === 'Detain' &&
+      ![
+        'Class VI',
+        'Class VII',
+        'Class VIII',
+        'Class IX'
+      ].includes(fromClass)
+    ) {
+      throw new Error(
+        'Detain is not available for ' + fromClass + '.'
+      );
+    }
+
+    if (
+      fromClass === 'Class X' &&
+      record.Decision !== 'Complete School Course'
+    ) {
+      throw new Error(
+        'Class X students must complete the school course.'
+      );
+    }
+
+    if (
+      fromClass !== 'Class X' &&
+      !['Promote', 'Detain'].includes(record.Decision)
+    ) {
+      throw new Error('Invalid promotion decision.');
+    }
+  });
+
+  const now = new Date();
+
+ 
+const rows = records.map(function (record) {
+  const fromClass = String(
+    record.FromClass || ''
+  ).trim();
+
+  let toClass = fromClass;
+
+  if (record.Decision === 'Promote') {
+    toClass = nextClass[fromClass];
+  } else if (
+    record.Decision === 'Complete School Course'
+  ) {
+    toClass = 'Completed';
+  }
+
+  return [
+    Utilities.getUuid(),
+    String(record.StudentID),
+    String(record.RollNo || ''),
+    String(record.StudentName || ''),
+    fromClass,
+    toClass,
+    String(record.Decision),
+    academicYear,
+    now
+  ];
+});
+
+
+  // Find existing promotion records by StudentID + AcademicYear.
+  const historyData = sheet.getDataRange().getValues();
+  const historyHeaders = historyData[0].map(String);
+
+  const studentIdCol = historyHeaders.indexOf('StudentID');
+  const academicYearCol = historyHeaders.indexOf('AcademicYear');
+  const promotionIdCol = historyHeaders.indexOf('PromotionID');
+  const appliedCol = historyHeaders.indexOf('AppliedAt');
+
+  if (
+    studentIdCol === -1 ||
+    academicYearCol === -1 ||
+    promotionIdCol === -1
+  ) {
+    throw new Error('PromotionHistory headers are incomplete.');
+  }
+
+  // Remember the existing row for each student and academic year.
+  const existingRowsByKey = {};
+
+  for (let i = 1; i < historyData.length; i++) {
+    const existingStudentId = String(
+      historyData[i][studentIdCol] || ''
+    ).trim();
+
+    const existingYear = String(
+      historyData[i][academicYearCol] || ''
+    ).trim();
+
+    if (!existingStudentId || !existingYear) {
+      continue;
+    }
+
+    const key = JSON.stringify([
+      existingStudentId,
+      existingYear
+    ]);
+
+    // If older duplicates exist, use the last matching row.
+    existingRowsByKey[key] = i + 1;
+  }
+
+  const savedPromotionIds = [];
+  const processedKeys = new Set();
+
+    // Update existing records or append genuinely new ones.
+  rows.forEach(function (row) {
+    const studentId = String(row[1] || '').trim();
+    const year = String(row[7] || '').trim();
+
+    const key = JSON.stringify([studentId, year]);
+
+    if (processedKeys.has(key)) {
+      throw new Error(
+        'Duplicate student records found in this save operation: ' +
+        studentId
+      );
+    }
+
+    processedKeys.add(key);
+
+    const existingRowNumber = existingRowsByKey[key];
+    const valuesToSave = row.slice();
+
+    if (existingRowNumber) {
+      // Preserve the existing PromotionID when overwriting.
+      const oldRecord = historyData[existingRowNumber - 1];
+
+      const existingPromotionId = String(
+        oldRecord[promotionIdCol] || ''
+      ).trim();
+
+      if (existingPromotionId) {
+        valuesToSave[promotionIdCol] = existingPromotionId;
+      }
+
+      sheet.getRange(
+        existingRowNumber,
+        1,
+        1,
+        valuesToSave.length
+      ).setValues([valuesToSave]);
+
+      // Allow the updated record to be applied again if needed.
+      if (appliedCol !== -1) {
+        sheet.getRange(
+          existingRowNumber,
+          appliedCol + 1
+        ).clearContent();
+      }
+
+      savedPromotionIds.push(valuesToSave[promotionIdCol]);
+
+    } else {
+      const newRowNumber = sheet.getLastRow() + 1;
+
+      sheet.getRange(
+        newRowNumber,
+        1,
+        1,
+        valuesToSave.length
+      ).setValues([valuesToSave]);
+
+      existingRowsByKey[key] = newRowNumber;
+      savedPromotionIds.push(valuesToSave[promotionIdCol]);
+    }
+  });
+
+  return {
+    success: true,
+    message: 'Promotion decisions saved successfully.',
+    savedCount: rows.length,
+    academicYear: academicYear,
+    promotionIds: savedPromotionIds
+  };
+}
+function applyPromotionChanges(promotionIds) {
+  const lock = LockService.getScriptLock();
+
+  if (!lock.tryLock(10000)) {
+    throw new Error(
+      'Another promotion operation is running. Please try again.'
+    );
+  }
+
+  try {
+    const db = getDatabase();
+    const studentsSheet = db.getSheetByName('Students');
+    const historySheet = db.getSheetByName('PromotionHistory');
+
+    if (!studentsSheet || !historySheet) {
+      throw new Error(
+        'Students or PromotionHistory sheet not found.'
+      );
+    }
+
+    if (!Array.isArray(promotionIds) || promotionIds.length === 0) {
+      throw new Error('No saved promotion IDs were provided.');
+    }
+
+    const studentData = studentsSheet.getDataRange().getValues();
+    const historyData = historySheet.getDataRange().getValues();
+
+    if (studentData.length < 2 || historyData.length < 2) {
+      throw new Error('There are no student or promotion records to process.');
+    }
+
+    const studentHeaders = studentData[0].map(String);
+    const historyHeaders = historyData[0].map(String);
+
+    const studentIdCol = studentHeaders.indexOf('StudentID');
+    const classCol = studentHeaders.indexOf('Class');
+
+    const historyIdCol = historyHeaders.indexOf('PromotionID');
+    const historyStudentCol = historyHeaders.indexOf('StudentID');
+    const historyFromCol = historyHeaders.indexOf('FromClass');
+    const historyToCol = historyHeaders.indexOf('ToClass');
+    const historyDecisionCol = historyHeaders.indexOf('Decision');
+    const historyYearCol = historyHeaders.indexOf('AcademicYear');
+
+    if (studentIdCol === -1 || classCol === -1) {
+      throw new Error(
+        'Students sheet must contain StudentID and Class columns.'
+      );
+    }
+
+    if (
+      historyIdCol === -1 ||
+      historyStudentCol === -1 ||
+      historyFromCol === -1 ||
+      historyToCol === -1 ||
+      historyDecisionCol === -1 ||
+      historyYearCol === -1
+    ) {
+      throw new Error('PromotionHistory headers are incomplete.');
+    }
+
+    const uniqueIds = promotionIds.map(function (id) {
+      return String(id || '').trim();
+    });
+
+    if (
+      uniqueIds.some(function (id) {
+        return !id;
+      }) ||
+      new Set(uniqueIds).size !== uniqueIds.length
+    ) {
+      throw new Error('Promotion IDs are empty or duplicated.');
+    }
+
+    const historyRowsById = {};
+
+    for (let i = 1; i < historyData.length; i++) {
+      const id = String(historyData[i][historyIdCol] || '').trim();
+
+      if (id) {
+        if (historyRowsById[id]) {
+          throw new Error('Duplicate PromotionID found: ' + id);
+        }
+
+        historyRowsById[id] = {
+          row: historyData[i],
+          rowNumber: i + 1
+        };
+      }
+    }
+
+    const studentRowsById = {};
+
+    for (let i = 1; i < studentData.length; i++) {
+      const id = String(studentData[i][studentIdCol] || '').trim();
+
+      if (id) {
+        if (!studentRowsById[id]) {
+          studentRowsById[id] = [];
+        }
+
+        studentRowsById[id].push({
+          row: studentData[i],
+          rowNumber: i + 1
+        });
+      }
+    }
+
+    const usedStudentIds = new Set();
+
+    // Validate every requested promotion before changing any class.
+    const updates = uniqueIds.map(function (promotionId) {
+      const saved = historyRowsById[promotionId];
+
+      if (!saved) {
+        throw new Error(
+          'Promotion record not found: ' + promotionId
+        );
+      }
+
+      const row = saved.row;
+      const studentId = String(row[historyStudentCol] || '').trim();
+      const fromClass = String(row[historyFromCol] || '').trim();
+      const toClass = String(row[historyToCol] || '').trim();
+      const decision = String(row[historyDecisionCol] || '').trim();
+      const academicYear = String(row[historyYearCol] || '').trim();
+
+      if (!studentId || !fromClass || !toClass || !academicYear) {
+        throw new Error(
+          'Promotion record is incomplete: ' + promotionId
+        );
+      }
+
+      if (usedStudentIds.has(studentId)) {
+        throw new Error(
+          'More than one promotion record was selected for student ' +
+          studentId + '.'
+        );
+      }
+
+      usedStudentIds.add(studentId);
+
+      if (decision === 'Detain') {
+        if (toClass !== fromClass) {
+          throw new Error(
+            'Detain must keep the student in the same class.'
+          );
+        }
+      } else if (decision === 'Promote') {
+        const expectedClass = {
+          'Class VI': 'Class VII',
+          'Class VII': 'Class VIII',
+          'Class VIII': 'Class IX',
+          'Class IX': 'Class X'
+        }[fromClass];
+
+        if (!expectedClass || toClass !== expectedClass) {
+          throw new Error(
+            'Invalid destination for promotion record ' + promotionId
+          );
+        }
+      } else if (decision === 'Complete School Course') {
+        if (fromClass !== 'Class X' || toClass !== 'Completed') {
+          throw new Error(
+            'Invalid Class X completion record: ' + promotionId
+          );
+        }
+      } else {
+        throw new Error(
+          'Unknown decision in promotion record ' + promotionId
+        );
+      }
+
+      // The applied marker prevents the same history record being reused.
+      const appliedCol = historyHeaders.indexOf('AppliedAt');
+
+      if (appliedCol !== -1 && row[appliedCol]) {
+        throw new Error(
+          'This promotion was already applied: ' + promotionId
+        );
+      }
+
+      const matchingStudents = studentRowsById[studentId] || [];
+
+      if (matchingStudents.length !== 1) {
+        throw new Error(
+          'Expected exactly one Students row for ' + studentId +
+          ', but found ' + matchingStudents.length + '.'
+        );
+      }
+
+      const student = matchingStudents[0];
+      const currentClass = String(student.row[classCol] || '').trim();
+
+      if (currentClass !== fromClass) {
+        throw new Error(
+          'Student ' + studentId + ' is currently in ' + currentClass +
+          ', not ' + fromClass +
+          '. Refresh the promotion page and check the saved decision.'
+        );
+      }
+
+      return {
+        promotionId: promotionId,
+        historyRowNumber: saved.rowNumber,
+        studentRowNumber: student.rowNumber,
+        fromClass: fromClass,
+        toClass: toClass,
+        decision: decision
+      };
+    });
+
+    // Apply class changes only after all records pass validation.
+    updates.forEach(function (update) {
+    if (
+      update.decision === 'Promote' ||
+      update.decision === 'Complete School Course'
+    ) {
+      studentsSheet
+      .getRange(update.studentRowNumber, classCol + 1)
+      .setValue(update.toClass);
+      }
+    });
+
+    // Mark applied history records when the marker column exists.
+    const appliedCol = historyHeaders.indexOf('AppliedAt');
+
+    if (appliedCol !== -1) {
+      const appliedAt = new Date();
+
+      updates.forEach(function (update) {
+        historySheet
+          .getRange(update.historyRowNumber, appliedCol + 1)
+          .setValue(appliedAt);
+      });
+    }
+
+    return {
+      success: true,
+      message: 'Promotion applied successfully.',
+      updatedCount: updates.filter(function (update) {
+        return update.decision === 'Promote';
+      }).length,
+      processedCount: updates.length
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function testStudentPhotoSize() {
+  const folder = DriveApp.getFolderById(STUDENT_PHOTOS_FOLDER_ID);
+  const files = folder.getFiles();
+
+  while (files.hasNext()) {
+    const file = files.next();
+
+    if (file.getMimeType().startsWith('image/')) {
+      Logger.log(
+        file.getName() + ' — ' +
+        (file.getSize() / 1024).toFixed(1) + ' KB'
+      );
+    }
+  }
+}
+
+function issueTransferCertificate(data) {
+  if (!data || !String(data.StudentID || '').trim()) {
+    throw new Error('Please select a student.');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  let db;
+  let studentsSheet;
+  let tcSheet;
+  let studentRow = -1;
+  let originalStatus = '';
+  let tcRow = -1;
+
+  try {
+    db = getDatabase();
+    studentsSheet = db.getSheetByName('Students');
+    tcSheet = db.getSheetByName('TC_Students');
+
+    if (!studentsSheet || !tcSheet) {
+      throw new Error('Students or TC_Students sheet was not found.');
+    }
+
+    const studentValues = studentsSheet.getDataRange().getValues();
+    const studentHeaders = studentValues[0];
+    const studentIdCol = studentHeaders.indexOf('StudentID');
+    const statusCol = studentHeaders.indexOf('Status');
+
+    if (studentIdCol === -1 || statusCol === -1) {
+      throw new Error('StudentID or Status column is missing.');
+    }
+
+    const studentId = String(data.StudentID).trim();
+
+    for (let i = 1; i < studentValues.length; i++) {
+      if (String(studentValues[i][studentIdCol]).trim() === studentId) {
+        studentRow = i + 1;
+        originalStatus = String(studentValues[i][statusCol] || 'Active');
+        break;
+      }
+    }
+
+    if (studentRow === -1) {
+      throw new Error('Student was not found.');
+    }
+
+    if (originalStatus.toLowerCase() !== 'active') {
+      throw new Error('This student is not active. Please refresh the app.');
+    }
+
+    const tcValues = tcSheet.getDataRange().getValues();
+    const tcHeaders = tcValues[0];
+    const tcStudentIdCol = tcHeaders.indexOf('StudentID');
+
+    if (tcStudentIdCol === -1) {
+      throw new Error('StudentID column is missing from TC_Students.');
+    }
+
+    for (let i = 1; i < tcValues.length; i++) {
+      if (String(tcValues[i][tcStudentIdCol]).trim() === studentId) {
+        throw new Error('A TC has already been issued to this student.');
+      }
+    }
+
+    const requiredFields = [
+      'StudentName',
+      'LastClass',
+      'DateOfLeaving',
+      'Decision',
+      'NextClass'
+    ];
+
+    requiredFields.forEach(function (field) {
+      if (!String(data[field] || '').trim()) {
+        throw new Error('Missing required field: ' + field);
+      }
+    });
+
+    if (!['Passed', 'Failed'].includes(String(data.Decision))) {
+      throw new Error('Invalid examination decision.');
+    }
+
+    const tcId = 'TC-' + Utilities.getUuid().split('-')[0].toUpperCase();
+
+    const record = {
+      TC_ID: tcId,
+      StudentID: studentId,
+      StudentName: String(data.StudentName || ''),
+      AdmissionNumber: '',
+      FatherName: '',
+      MotherName: String(data.MotherName || ''),
+      Address: String(data.Address || ''),
+      DateOfBirth: String(data.DateOfBirth || ''),
+      AdmissionDate: '',
+      LastClass: String(data.LastClass || ''),
+      AcademicYear: '',
+      DateOfLeaving: String(data.DateOfLeaving || ''),
+      Decision: String(data.Decision || ''),
+      NextClass: String(data.NextClass || ''),
+      ReasonForLeaving: String(data.ReasonForLeaving || ''),
+      FeesPaid: String(data.FeesPaid || ''),
+      FinesAndCharacter: String(data.FinesAndCharacter || ''),
+      Remarks: String(data.Remarks || ''),
+      IssuedAt: new Date()
+    };
+
+    const recordValues = tcHeaders.map(function (header) {
+      return record[header] === undefined ? '' : record[header];
+    });
+
+    tcSheet.appendRow(recordValues);
+    tcRow = tcSheet.getLastRow();
+
+    try {
+      studentsSheet.getRange(studentRow, statusCol + 1).setValue('Inactive');
+      SpreadsheetApp.flush();
+    } catch (statusError) {
+      tcSheet.deleteRow(tcRow);
+      throw new Error(
+        'Could not update the student status. The TC record was rolled back. ' +
+        statusError.message
+      );
+    }
+
+    return {
+      success: true,
+      tcId: tcId,
+      studentId: studentId,
+      message: 'TC issued successfully. Student marked inactive.'
+    };
+
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getIssuedTCs() {
+  const sheet = getDatabase().getSheetByName('TC_Students');
+
+  if (!sheet) {
+    throw new Error('TC_Students sheet was not found.');
+  }
+
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    return [];
+  }
+
+  const headers = values[0].map(header => String(header).trim());
+  const dateFields = [
+    'DateOfLeaving',
+    'DateOfBirth',
+    'IssuedAt'
+  ];
+
+  return values.slice(1)
+    .filter(row => row.some(value => value !== ''))
+    .map(row => {
+      const record = {};
+
+      headers.forEach((header, index) => {
+        let value = row[index];
+
+        if (value instanceof Date && !isNaN(value.getTime())) {
+          value = dateFields.includes(header)
+            ? Utilities.formatDate(
+                value,
+                Session.getScriptTimeZone() || 'Asia/Kolkata',
+                'yyyy-MM-dd'
+              )
+            : value.toISOString();
+        }
+
+        record[header] = value;
+      });
+
+      return record;
+    });
+}
+
+function getMarkbookData() {
+  const ss = SpreadsheetApp.openById(
+    PropertiesService.getScriptProperties()
+      .getProperty('SCHOOLDESK_DATABASE_ID')
+  );
+
+  const sheet = ss.getSheetByName('MarkbookMarks');
+
+  if (!sheet) {
+    throw new Error('MarkbookMarks sheet not found.');
+  }
+
+  return {
+    success: true,
+    message: 'Markbook database connected.',
+    totalRecords: Math.max(0, sheet.getLastRow() - 1)
+  };
+}
+function testMarkbookConnection() {
+  const result = getMarkbookData();
+  Logger.log(JSON.stringify(result));
+}
+
+
+function getTeacherAccess(phone) {
+  const ss = SpreadsheetApp.openById(
+    PropertiesService.getScriptProperties()
+      .getProperty('SCHOOLDESK_DATABASE_ID')
+  );
+
+ const teacherSheet = ss.getSheetByName('Teachers');
+ const assignmentSheet = ss.getSheetByName('TeacherAssignments');
+ const subjectSheet = ss.getSheetByName('MarkbookSubjects');
+ const classTeacherSheet = ss.getSheetByName('ClassTeacherAssignments');
+
+if (!teacherSheet || !assignmentSheet || !subjectSheet || !classTeacherSheet) {
+  throw new Error('Teacher database sheets not found.');
+}
+  const teacherData = teacherSheet.getDataRange().getDisplayValues();
+  const assignmentData = assignmentSheet.getDataRange().getDisplayValues();
+  const subjectData = subjectSheet.getDataRange().getDisplayValues();
+
+  const teacherHeaders = teacherData[0];
+  const assignmentHeaders = assignmentData[0];
+  const subjectHeaders = subjectData[0];
+  const teacherCol = {};
+  const assignmentCol = {};
+  const subjectCol = {};
+  teacherHeaders.forEach((header, index) => {
+    teacherCol[header] = index;
+  });
+
+  assignmentHeaders.forEach((header, index) => {
+    assignmentCol[header] = index;
+  });
+  subjectHeaders.forEach((header, index) => {
+  subjectCol[header] = index;
+});
+  const normalise = function(value) {
+  return String(value || '').trim().toUpperCase();
+};
+  const enteredPhone = String(phone || '').replace(/\D/g, '');
+
+  if (!enteredPhone) {
+    return {
+      success: false,
+      message: 'Please enter a phone number.'
+    };
+  }
+
+  let matchedTeacher = null;
+
+  for (let i = 1; i < teacherData.length; i++) {
+    const row = teacherData[i];
+
+    const savedPhone = String(
+      row[teacherCol.Phone] || ''
+    ).replace(/\D/g, '');
+
+    if (savedPhone === enteredPhone) {
+      matchedTeacher = row;
+      break;
+    }
+  }
+
+  if (!matchedTeacher) {
+    return {
+      success: false,
+      message: 'Teacher not found.'
+    };
+  }
+
+  if (String(matchedTeacher[teacherCol.IsActive]).toUpperCase() !== 'TRUE') {
+    return {
+      success: false,
+      message: 'This teacher account is inactive.'
+    };
+  }
+
+  const teacherId = matchedTeacher[teacherCol.TeacherID];
+  const assignments = [];
+  const classTeacherClasses = [];
+
+  for (let i = 1; i < assignmentData.length; i++) {
+    const row = assignmentData[i];
+
+    if (
+      normalise(row[assignmentCol.TeacherID]) === normalise(teacherId) &&
+      String(row[assignmentCol.IsActive]).toUpperCase() === 'TRUE'
+    ) {
+     const assignedClass = row[assignmentCol.Class];
+const assignedSubject = row[assignmentCol.SubjectName];
+
+let subjectType = '';
+
+for (let j = 1; j < subjectData.length; j++) {
+  const subjectRow = subjectData[j];
+
+  if (
+    normalise(subjectRow[subjectCol.Class]) === normalise(assignedClass) &&
+    normalise(subjectRow[subjectCol.SubjectName]) === normalise(assignedSubject) &&
+    String(subjectRow[subjectCol.IsActive]).toUpperCase() === 'TRUE'
+  ) {
+    subjectType = subjectRow[subjectCol.SubjectType];
+    break;
+  }
+}
+
+assignments.push({
+  className: assignedClass,
+  subjectName: assignedSubject,
+  subjectType: subjectType
+});
+    }
+  }
+
+  // Get classes where this teacher is the class teacher
+  const classTeacherData = classTeacherSheet.getDataRange().getDisplayValues();
+
+  const classTeacherHeaders = classTeacherData[0];
+  const ctTeacherCol = classTeacherHeaders.indexOf('TeacherID');
+  const ctClassCol = classTeacherHeaders.indexOf('Class');
+  const ctActiveCol = classTeacherHeaders.indexOf('IsActive');
+
+  for (let i = 1; i < classTeacherData.length; i++) {
+    const row = classTeacherData[i];
+
+    if (
+      normalise(row[ctTeacherCol]) === normalise(teacherId) &&
+      String(row[ctActiveCol]).toUpperCase() === 'TRUE'
+    ) {
+      classTeacherClasses.push(row[ctClassCol]);
+    }
+  }
+
+  return {
+    success: true,
+    message: 'Teacher found.',
+    teacher: {
+      teacherId: teacherId,
+      teacherName: matchedTeacher[teacherCol.TeacherName]
+    },
+    assignments: assignments,
+    classTeacherClasses: classTeacherClasses
+  };
+}
+
+function testTeacherAccess() {
+  const result = getTeacherAccess('7005665028');
+  Logger.log(JSON.stringify(result));
+}
+
+
+function saveMarkbookMarks(data) {
+  const lock = LockService.getScriptLock();
+  const startTime = Date.now();
+    let timingCheckpoint = startTime;
+  const timings = {};
+
+  const markTiming = function(label) {
+    const now = Date.now();
+    timings[label] = now - timingCheckpoint;
+    timingCheckpoint = now;
+  };
+  try {
+    lock.waitLock(10000);
+    markTiming('Lock wait');
+    console.log('Timer 1 - Lock acquired: ' + (Date.now() - startTime) + ' ms');
+
+    const ss = SpreadsheetApp.openById(
+      PropertiesService.getScriptProperties()
+        .getProperty('SCHOOLDESK_DATABASE_ID')
+    );
+
+    const marksSheet = ss.getSheetByName('MarkbookMarks');
+    const teachersSheet = ss.getSheetByName('Teachers');
+    const assignmentsSheet = ss.getSheetByName('TeacherAssignments');
+    const classTeacherSheet = ss.getSheetByName('ClassTeacherAssignments');
+    const subjectsSheet = ss.getSheetByName('MarkbookSubjects');
+    const studentsSheet = ss.getSheetByName('Students');
+
+    if (!marksSheet || !teachersSheet || !assignmentsSheet ||
+    !classTeacherSheet || !subjectsSheet || !studentsSheet) {
+      throw new Error('A required Markbook database sheet is missing.');
+    }
+
+    if (!data || !data.teacherId || !data.className ||
+    !data.subjectName || !data.academicYear) {
+  throw new Error('Incomplete Markbook data.');
+}
+
+const examinationEntries = Array.isArray(data.examinations)
+  ? data.examinations
+  : [{
+      examination: data.examination,
+      students: data.students
+    }];
+
+if (examinationEntries.length === 0) {
+  throw new Error('No examinations submitted.');
+}
+
+const getColumnsFromHeaders = function(headers) {
+  const columns = {};
+
+  headers.forEach(function(header, index) {
+    columns[String(header).trim()] = index;
+  });
+
+  return columns;
+};
+
+const isActive = function(value) {
+  return String(value).trim().toUpperCase() === 'TRUE';
+};
+
+const getCurrentYearFromSpreadsheet = function() {
+  const settingsSheet = ss.getSheetByName('AcademicSettings');
+
+  if (!settingsSheet) {
+    throw new Error('AcademicSettings sheet not found.');
+  }
+
+  const settingsData = settingsSheet.getDataRange().getDisplayValues();
+
+  const setting = settingsData.slice(1).find(function(row) {
+    return String(row[0]).trim() === 'CurrentAcademicYear';
+  });
+
+  if (!setting || !/^\d{4}-\d{4}$/.test(String(setting[1]).trim())) {
+    throw new Error('Current academic year is missing or invalid.');
+  }
+
+  return String(setting[1]).trim();
+};
+
+// Read validation data and remaining headers in one request.
+const validationRead = Sheets.Spreadsheets.Values.batchGet(
+  ss.getId(),
+  {
+    ranges: [
+      "'Teachers'!A:E",
+      "'TeacherAssignments'!A:E",
+      "'ClassTeacherAssignments'!A:C",
+      "'MarkbookSubjects'!A:E",
+      "'Students'!1:1",
+      "'MarkbookMarks'!1:1"
+    ],
+    valueRenderOption: 'FORMATTED_VALUE'
+  }
+);
+
+const readRanges = validationRead.valueRanges || [];
+
+const teacherData = readRanges[0].values || [];
+const assignmentData = readRanges[1].values || [];
+const classTeacherData = readRanges[2].values || [];
+const subjectData = readRanges[3].values || [];
+
+const teacherCols = getColumnsFromHeaders(teacherData[0] || []);
+const assignmentCols = getColumnsFromHeaders(assignmentData[0] || []);
+const classTeacherCols = getColumnsFromHeaders(classTeacherData[0] || []);
+const subjectCols = getColumnsFromHeaders(subjectData[0] || []);
+const studentCols = getColumnsFromHeaders(readRanges[4].values?.[0] || []);
+const markCols = getColumnsFromHeaders(readRanges[5].values?.[0] || []);
+
+markTiming('Header retrieval');
+  const requiredMarkHeaders = [
+      'MarkID', 'AcademicYear', 'Examination', 'Class',
+      'Subject', 'StudentID', 'StudentName', 'RollNo',
+      'Marks', 'Grade', 'EnteredBy', 'SavedAt', 'UpdatedAt'
+    ];
+  
+    requiredMarkHeaders.forEach(function(header) {
+      if (markCols[header] === undefined) {
+        throw new Error('Missing MarkbookMarks column: ' + header);
+      }
+    });
+
+    // Verify teacher is registered and active.
+  
+    const teacher = teacherData.slice(1).find(function(row) {
+      return row[teacherCols.TeacherID] === String(data.teacherId) &&
+             isActive(row[teacherCols.IsActive]);
+    });
+
+    if (!teacher) {
+      throw new Error('Teacher is not registered or is inactive.');
+    }
+
+    // Verify teacher has permission through subject assignment or class teacher role.
+
+const hasAssignment = assignmentData.slice(1).some(function(row) {
+  return String(row[assignmentCols.TeacherID]).trim() ===
+           String(data.teacherId).trim() &&
+         String(row[assignmentCols.Class]).trim() ===
+           String(data.className).trim() &&
+         String(row[assignmentCols.SubjectName]).trim().toUpperCase() ===
+           String(data.subjectName).trim().toUpperCase() &&
+         isActive(row[assignmentCols.IsActive]);
+});
+
+const isClassTeacher = classTeacherData.slice(1).some(function(row) {
+  return String(row[0]).trim() === String(data.teacherId).trim() &&
+         String(row[1]).trim() === String(data.className).trim() &&
+         isActive(row[2]);
+});
+
+if (!hasAssignment && !isClassTeacher) {
+  throw new Error('You are not authorised to edit this class and subject.');
+}
+    // Verify subject type from the database.
+   
+    const subject = subjectData.slice(1).find(function(row) {
+      return row[subjectCols.Class] === data.className &&
+             row[subjectCols.SubjectName] === data.subjectName &&
+             isActive(row[subjectCols.IsActive]);
+    });
+
+    if (!subject) {
+      throw new Error('Subject not found or inactive.');
+    }
+
+    const isMinor =
+      String(subject[subjectCols.SubjectType]).trim() === 'Minor';
+
+    const allowedExams = isMinor
+      ? ['Half-Yearly', 'Final Examination']
+      : ['Unit Test 1', 'Half-Yearly', 'Unit Test 2', 'Final Examination'];
+
+    if (!/^\d{4}-\d{4}$/.test(String(data.academicYear))) {
+      throw new Error('Invalid academic year.');
+    }
+    const currentYear = getCurrentYearFromSpreadsheet();
+
+    if (String(data.academicYear).trim() !== currentYear) {
+    throw new Error('Previous academic years are read-only.');
+    }
+    markTiming('Teacher and subject validation');
+    // Verify students against the actual Students sheet.
+    const studentData = studentsSheet.getDataRange().getDisplayValues();
+    const studentMap = new Map();
+
+    studentData.slice(1).forEach(function(row) {
+      if (row[studentCols.StudentID]) {
+        studentMap.set(row[studentCols.StudentID], row);
+      }
+    });
+    examinationEntries.forEach(function(entry) {
+
+  if (!allowedExams.includes(entry.examination)) {
+    throw new Error('Invalid examination for this subject.');
+  }
+
+  if (!Array.isArray(entry.students) ||
+      entry.students.length === 0) {
+    throw new Error('No students submitted for ' + entry.examination);
+  }
+
+  const seenStudents = new Set();
+
+  entry.students.forEach(function(item) {
+    const id = String(item.studentId || '');
+
+    if (!id || seenStudents.has(id)) {
+      throw new Error('Invalid or duplicate student in submitted data.');
+    }
+
+    seenStudents.add(id);
+
+    const student = studentMap.get(id);
+
+    if (!student ||
+    student[studentCols.Class] !== data.className ||
+    (
+      String(student[studentCols.Status]).trim() !== '' &&
+      String(student[studentCols.Status]).trim().toLowerCase() !== 'active'
+    )) {
+  throw new Error('A student is invalid or not active in this class.');
+}
+
+    if (isMinor) {
+      if (!['A', 'B', 'C', 'D'].includes(item.grade)) {
+        throw new Error('Invalid grade for ' + student[studentCols.Name]);
+      }
+    } else {
+      const maxMarks =
+        entry.examination === 'Unit Test 1' ||
+        entry.examination === 'Unit Test 2' ? 20 : 80;
+
+      if (item.marks === '' || item.marks === null ||
+          item.marks === undefined ||
+          !Number.isInteger(Number(item.marks)) ||
+          Number(item.marks) < 0 ||
+          Number(item.marks) > maxMarks) {
+        throw new Error('Invalid marks for ' + student[studentCols.Name]);
+      }
+    }
+  });
+
+});
+  markTiming('Student validation');
+    // Find existing records using the agreed unique key.
+    const existingData = marksSheet.getDataRange().getValues();
+    const existingMap = new Map();
+
+    existingData.slice(1).forEach(function(row, index) {
+      const key = [
+        row[markCols.AcademicYear],
+        row[markCols.Examination],
+        row[markCols.Class],
+        row[markCols.Subject],
+        row[markCols.StudentID]
+      ].join('|');
+
+      existingMap.set(key, index + 2);
+    }); 
+    markTiming('Existing records lookup');
+    const now = new Date();
+    let savedCount = 0;
+    let updatedCount = 0;
+
+    const lastColumn = marksSheet.getLastColumn();
+    const rowsToWrite = [];
+    examinationEntries.forEach(function(entry) {
+
+  entry.students.forEach(function(item) {
+
+    const student = studentMap.get(String(item.studentId));
+
+    const key = [
+      data.academicYear,
+      entry.examination,
+      data.className,
+      data.subjectName,
+      item.studentId
+    ].join('|');
+
+    const existingRow = existingMap.get(key);
+    const record = existingRow
+      ? existingData[existingRow - 1].slice()
+      : new Array(lastColumn).fill('');
+
+    if (!existingRow) {
+      record[markCols.MarkID] = Utilities.getUuid();
+      record[markCols.SavedAt] = now;
+      record[markCols.EnteredBy] = data.teacherId;
+      savedCount++;
+    } else {
+      updatedCount++;
+    }
+
+    record[markCols.AcademicYear] = data.academicYear;
+    record[markCols.Examination] = entry.examination;
+    record[markCols.Class] = data.className;
+    record[markCols.Subject] = data.subjectName;
+    record[markCols.StudentID] = item.studentId;
+    record[markCols.StudentName] = student[studentCols.Name];
+    record[markCols.RollNo] =
+      student[studentCols.RollNo] || item.rollNo || '';
+    record[markCols.Marks] = isMinor ? '' : Number(item.marks);
+    record[markCols.Grade] = isMinor ? item.grade : '';
+    record[markCols.UpdatedAt] = existingRow ? now : '';
+
+    rowsToWrite.push({
+      rowNumber: existingRow,
+      record: record
+    });
+
+  });
+
+});
+    markTiming('Prepare records');
+    // Write new records together at the bottom of the sheet.
+    const newRecords = rowsToWrite.filter(function(item) {
+      return !item.rowNumber;
+    });
+
+    if (newRecords.length > 0) {
+      const firstNewRow = marksSheet.getLastRow() + 1;
+      marksSheet.getRange(
+        firstNewRow,
+        1,
+        newRecords.length,
+        lastColumn
+      ).setValues(newRecords.map(function(item) {
+        return item.record;
+      }));
+    }
+
+// Update existing records in contiguous batches.
+const existingRecords = rowsToWrite
+  .filter(function(item) {
+    return item.rowNumber;
+  })
+  .sort(function(a, b) {
+    return a.rowNumber - b.rowNumber;
+  });
+
+let batchStartRow = 0;
+let batchRecords = [];
+let previousRow = 0;
+
+existingRecords.forEach(function(item) {
+
+  if (batchRecords.length === 0) {
+    batchStartRow = item.rowNumber;
+    batchRecords.push(item.record);
+
+  } else if (item.rowNumber === previousRow + 1) {
+    batchRecords.push(item.record);
+
+  } else {
+    marksSheet.getRange(
+      batchStartRow,
+      1,
+      batchRecords.length,
+      lastColumn
+    ).setValues(batchRecords);
+
+    batchStartRow = item.rowNumber;
+    batchRecords = [item.record];
+  }
+
+  previousRow = item.rowNumber;
+
+});
+
+if (batchRecords.length > 0) {
+  marksSheet.getRange(
+    batchStartRow,
+    1,
+    batchRecords.length,
+    lastColumn
+  ).setValues(batchRecords);
+}
+markTiming('Spreadsheet writes');
+timings.total = Date.now() - startTime;
+    return {
+      success: true,
+       timings: timings,
+      message: 'Markbook saved successfully.',
+      savedCount: savedCount,
+      updatedCount: updatedCount
+    };
+
+  } catch (error) {
+    return {
+      success: false,
+      message: error.message
+    };
+
+  } finally {
+    if (lock.hasLock()) {
+      lock.releaseLock();
+    }
+  }
+}
+
+function saveMarkbookProgress(data) {
+  const lock = LockService.getScriptLock();
+
+  try {
+    lock.waitLock(10000);
+
+    const ss = SpreadsheetApp.openById(
+      PropertiesService.getScriptProperties()
+        .getProperty('SCHOOLDESK_DATABASE_ID')
+    );
+
+    const marksSheet = ss.getSheetByName('MarkbookMarks');
+    const teachersSheet = ss.getSheetByName('Teachers');
+    const assignmentsSheet = ss.getSheetByName('TeacherAssignments');
+    const classTeacherSheet = ss.getSheetByName('ClassTeacherAssignments');
+    const subjectsSheet = ss.getSheetByName('MarkbookSubjects');
+    const studentsSheet = ss.getSheetByName('Students');
+    const settingsSheet = ss.getSheetByName('AcademicSettings');
+
+    if (!marksSheet || !teachersSheet || !assignmentsSheet ||
+        !classTeacherSheet || !subjectsSheet || !studentsSheet ||
+        !settingsSheet) {
+      throw new Error('A required database sheet is missing.');
+    }
+
+    if (!data || !data.teacherId || !data.className ||
+        !data.academicYear || !data.examination ||
+        !Array.isArray(data.subjects) || data.subjects.length === 0) {
+      throw new Error('Incomplete Markbook progress data.');
+    }
+
+    const headers = function(rows) {
+      const result = {};
+      rows[0].forEach(function(value, index) {
+        result[String(value).trim()] = index;
+      });
+      return result;
+    };
+
+    const active = function(value) {
+      return String(value).trim().toUpperCase() === 'TRUE';
+    };
+
+    const normalise = function(value) {
+      return String(value || '').trim().toUpperCase();
+    };
+
+    const teacherData = teachersSheet.getDataRange().getDisplayValues();
+    const assignmentData = assignmentsSheet.getDataRange().getDisplayValues();
+    const classTeacherData = classTeacherSheet.getDataRange().getDisplayValues();
+    const subjectData = subjectsSheet.getDataRange().getDisplayValues();
+    const studentData = studentsSheet.getDataRange().getDisplayValues();
+    const settingsData = settingsSheet.getDataRange().getDisplayValues();
+
+    const tc = headers(teacherData);
+    const ac = headers(assignmentData);
+    const cc = headers(classTeacherData);
+    const sc = headers(subjectData);
+    const stc = headers(studentData);
+
+    const setting = settingsData.slice(1).find(function(row) {
+      return String(row[0]).trim() === 'CurrentAcademicYear';
+    });
+
+    if (!setting ||
+        String(setting[1]).trim() !== String(data.academicYear).trim()) {
+      throw new Error('Previous academic years are read-only.');
+    }
+
+    const teacher = teacherData.slice(1).find(function(row) {
+      return normalise(row[tc.TeacherID]) === normalise(data.teacherId) &&
+        active(row[tc.IsActive]);
+    });
+
+    if (!teacher) {
+      throw new Error('Teacher is not registered or is inactive.');
+    }
+
+    const isClassTeacher = classTeacherData.slice(1).some(function(row) {
+      return normalise(row[cc.TeacherID]) === normalise(data.teacherId) &&
+        normalise(row[cc.Class]) === normalise(data.className) &&
+        active(row[cc.IsActive]);
+    });
+
+    const assignedSubjects = assignmentData.slice(1)
+      .filter(function(row) {
+        return normalise(row[ac.TeacherID]) === normalise(data.teacherId) &&
+          normalise(row[ac.Class]) === normalise(data.className) &&
+          active(row[ac.IsActive]);
+      })
+      .map(function(row) {
+        return normalise(row[ac.SubjectName]);
+      });
+
+    if (!isClassTeacher && assignedSubjects.length === 0) {
+      throw new Error('You do not have access to this class.');
+    }
+
+    const studentMap = new Map();
+
+    studentData.slice(1).forEach(function(row) {
+      const id = normalise(row[stc.StudentID]);
+      if (id) studentMap.set(id, row);
+    });
+
+    const markData = marksSheet.getDataRange().getValues();
+    const mc = headers(marksSheet.getDataRange().getDisplayValues());
+
+    const requiredHeaders = [
+      'MarkID', 'AcademicYear', 'Examination', 'Class',
+      'Subject', 'StudentID', 'StudentName', 'RollNo',
+      'Marks', 'Grade', 'EnteredBy', 'SavedAt', 'UpdatedAt'
+    ];
+
+    requiredHeaders.forEach(function(name) {
+      if (mc[name] === undefined) {
+        throw new Error('Missing MarkbookMarks column: ' + name);
+      }
+    });
+
+    const allowedExams = [
+      'Unit Test 1',
+      'Half-Yearly',
+      'Unit Test 2',
+      'Final Examination'
+    ];
+
+    if (!allowedExams.includes(data.examination)) {
+      throw new Error('Invalid examination.');
+    }
+
+    const existingMap = new Map();
+
+    markData.slice(1).forEach(function(row, index) {
+      const key = [
+        row[mc.AcademicYear],
+        row[mc.Examination],
+        row[mc.Class],
+        row[mc.Subject],
+        row[mc.StudentID]
+      ].map(String).join('|');
+
+      existingMap.set(key, index + 2);
+    });
+
+    const now = new Date();
+    const lastColumn = marksSheet.getLastColumn();
+    const rowsToWrite = [];
+    const seenSubjects = new Set();
+    let savedCount = 0;
+    let updatedCount = 0;
+
+    data.subjects.forEach(function(subjectEntry) {
+      const subjectName = String(subjectEntry.subjectName || '').trim();
+      const subjectKey = normalise(subjectName);
+
+      if (!subjectKey || seenSubjects.has(subjectKey)) {
+        throw new Error('Invalid or duplicate subject.');
+      }
+
+      seenSubjects.add(subjectKey);
+
+      const subject = subjectData.slice(1).find(function(row) {
+        return normalise(row[sc.Class]) === normalise(data.className) &&
+          normalise(row[sc.SubjectName]) === subjectKey &&
+          active(row[sc.IsActive]);
+      });
+
+      if (!subject) {
+        throw new Error('Subject not found or inactive: ' + subjectName);
+      }
+
+      if (!isClassTeacher && !assignedSubjects.includes(subjectKey)) {
+        throw new Error('You are not authorised to save ' + subjectName);
+      }
+
+      const isMinor =
+        normalise(subject[sc.SubjectType]) === 'MINOR';
+
+      if (isMinor &&
+          !['Half-Yearly', 'Final Examination'].includes(data.examination)) {
+        throw new Error('Minor subjects cannot be saved for this examination.');
+      }
+
+      if (!Array.isArray(subjectEntry.students) ||
+          subjectEntry.students.length === 0) {
+        throw new Error('No marks entered for ' + subjectName);
+      }
+
+      const seenStudents = new Set();
+
+      subjectEntry.students.forEach(function(item) {
+        const studentId = normalise(item.studentId);
+
+        if (!studentId || seenStudents.has(studentId)) {
+          throw new Error('Invalid or duplicate student.');
+        }
+
+        seenStudents.add(studentId);
+
+        const student = studentMap.get(studentId);
+
+        if (!student ||
+            normalise(student[stc.Class]) !== normalise(data.className) ||
+            (String(student[stc.Status]).trim() !== '' &&
+             normalise(student[stc.Status]) !== 'ACTIVE')) {
+          throw new Error('A student is invalid or inactive: ' + studentId);
+        }
+
+        if (isMinor) {
+          const grade = normalise(item.grade);
+
+          if (!['A', 'B', 'C', 'D'].includes(grade)) {
+            throw new Error('Invalid grade for ' + student[stc.Name]);
+          }
+
+          item.grade = grade;
+
+        } else {
+          const marks = Number(item.marks);
+          const maxMarks =
+            data.examination === 'Unit Test 1' ||
+            data.examination === 'Unit Test 2' ? 20 : 80;
+
+          if (item.marks === '' || item.marks === null ||
+              item.marks === undefined ||
+              !Number.isInteger(marks) || marks < 0 || marks > maxMarks) {
+            throw new Error('Invalid marks for ' + student[stc.Name]);
+          }
+
+          item.marks = marks;
+        }
+
+        const key = [
+          data.academicYear,
+          data.examination,
+          data.className,
+          subjectName,
+          studentId
+        ].join('|');
+
+        const existingRow = existingMap.get(key);
+
+        const record = existingRow
+          ? markData[existingRow - 1].slice()
+          : new Array(lastColumn).fill('');
+
+        if (!existingRow) {
+          record[mc.MarkID] = Utilities.getUuid();
+          record[mc.SavedAt] = now;
+          record[mc.EnteredBy] = data.teacherId;
+          savedCount++;
+        } else {
+          updatedCount++;
+        }
+
+        record[mc.AcademicYear] = data.academicYear;
+        record[mc.Examination] = data.examination;
+        record[mc.Class] = data.className;
+        record[mc.Subject] = subjectName;
+        record[mc.StudentID] = item.studentId;
+        record[mc.StudentName] = student[stc.Name];
+        record[mc.RollNo] = student[stc.RollNo] || item.rollNo || '';
+        record[mc.Marks] = isMinor ? '' : item.marks;
+        record[mc.Grade] = isMinor ? item.grade : '';
+        record[mc.UpdatedAt] = existingRow ? now : '';
+
+        rowsToWrite.push({
+          rowNumber: existingRow,
+          record: record
+        });
+      });
+    });
+
+    // Append all new records together.
+    const newRecords = rowsToWrite.filter(function(item) {
+      return !item.rowNumber;
+    });
+
+    if (newRecords.length > 0) {
+      const firstRow = marksSheet.getLastRow() + 1;
+
+      marksSheet.getRange(
+        firstRow, 1, newRecords.length, lastColumn
+      ).setValues(newRecords.map(function(item) {
+        return item.record;
+      }));
+    }
+
+    // Update existing records in contiguous groups.
+    const existingRecords = rowsToWrite
+      .filter(function(item) {
+        return item.rowNumber;
+      })
+      .sort(function(a, b) {
+        return a.rowNumber - b.rowNumber;
+      });
+
+    let batchStart = 0;
+    let batch = [];
+    let previousRow = 0;
+
+    existingRecords.forEach(function(item) {
+      if (batch.length === 0) {
+        batchStart = item.rowNumber;
+        batch.push(item.record);
+      } else if (item.rowNumber === previousRow + 1) {
+        batch.push(item.record);
+      } else {
+        marksSheet.getRange(
+          batchStart, 1, batch.length, lastColumn
+        ).setValues(batch);
+
+        batchStart = item.rowNumber;
+        batch = [item.record];
+      }
+
+      previousRow = item.rowNumber;
+    });
+
+    if (batch.length > 0) {
+      marksSheet.getRange(
+        batchStart, 1, batch.length, lastColumn
+      ).setValues(batch);
+    }
+
+    return {
+      success: true,
+      message: 'Markbook progress saved successfully.',
+      savedCount: savedCount,
+      updatedCount: updatedCount
+    };
+
+   } catch (error) {
+    return {
+      success: false,
+      error: error.message,
+      message: error.message
+    };
+  } finally {
+    if (lock.hasLock()) {
+      lock.releaseLock();
+    }
+  }
+}
+
+function getCurrentAcademicYear() {
+  const ss = SpreadsheetApp.openById(
+    PropertiesService.getScriptProperties()
+      .getProperty('SCHOOLDESK_DATABASE_ID')
+  );
+
+  const sheet = ss.getSheetByName('AcademicSettings');
+
+  if (!sheet) {
+    throw new Error('AcademicSettings sheet not found.');
+  }
+
+  const data = sheet.getDataRange().getDisplayValues();
+
+  const setting = data.slice(1).find(function(row) {
+    return row[0].trim() === 'CurrentAcademicYear';
+  });
+
+  if (!setting || !/^\d{4}-\d{4}$/.test(setting[1].trim())) {
+    throw new Error('Current academic year is missing or invalid.');
+  }
+   
+  return {
+    success: true,
+    academicYear: setting[1].trim()
+  };
+}
+
+function getMarkbookRegister(data) {
+  const ss = SpreadsheetApp.openById(
+    PropertiesService.getScriptProperties()
+      .getProperty('SCHOOLDESK_DATABASE_ID')
+  );
+
+  if (!data || !data.teacherId || !data.className || !data.academicYear) {
+    throw new Error('Missing markbook details.');
+  }
+
+  const teacherSheet = ss.getSheetByName('Teachers');
+  const assignmentSheet = ss.getSheetByName('TeacherAssignments');
+  const classTeacherSheet = ss.getSheetByName('ClassTeacherAssignments');
+  const subjectSheet = ss.getSheetByName('MarkbookSubjects');
+  const marksSheet = ss.getSheetByName('MarkbookMarks');
+  const studentsSheet = ss.getSheetByName('Students');
+
+  if (
+    !teacherSheet || !assignmentSheet || !classTeacherSheet ||
+    !subjectSheet || !marksSheet || !studentsSheet
+  ) {
+    throw new Error('Markbook database sheets not found.');
+  }
+
+  const teacherData = teacherSheet.getDataRange().getDisplayValues();
+  const assignmentData = assignmentSheet.getDataRange().getDisplayValues();
+  const classTeacherData = classTeacherSheet.getDataRange().getDisplayValues();
+  const subjectData = subjectSheet.getDataRange().getDisplayValues();
+  const marksData = marksSheet.getDataRange().getDisplayValues();
+  const studentData = studentsSheet.getDataRange().getDisplayValues();
+
+  function columns(headers) {
+    const result = {};
+    headers.forEach((header, index) => result[header] = index);
+    return result;
+  }
+  function normalise(value) {
+  return String(value || '').trim().toUpperCase();
+}
+
+  const tc = columns(teacherData[0]);
+  const ac = columns(assignmentData[0]);
+  const cc = columns(classTeacherData[0]);
+  const sc = columns(subjectData[0]);
+  const mc = columns(marksData[0]);
+  const stc = columns(studentData[0]);
+
+  const teacher = teacherData.slice(1).find(row =>
+    String(row[tc.TeacherID]).trim() === String(data.teacherId).trim() &&
+    String(row[tc.IsActive]).toUpperCase() === 'TRUE'
+  );
+
+  if (!teacher) {
+    throw new Error('Teacher account not found or inactive.');
+  }
+
+  const isClassTeacher = classTeacherData.slice(1).some(row =>
+    String(row[cc.TeacherID]).trim() === String(data.teacherId).trim() &&
+    String(row[cc.Class]).trim() === String(data.className).trim() &&
+    String(row[cc.IsActive]).toUpperCase() === 'TRUE'
+  );
+
+  const assignedSubjects = assignmentData.slice(1)
+  .filter(row =>
+    normalise(row[ac.TeacherID]) === normalise(data.teacherId) &&
+    normalise(row[ac.Class]) === normalise(data.className) &&
+    normalise(row[ac.IsActive]) === 'TRUE'
+  )
+    .map(row => normalise(row[ac.SubjectName]));
+
+  if (!isClassTeacher && assignedSubjects.length === 0) {
+    throw new Error('You do not have access to this class.');
+  }
+
+  const subjects = subjectData.slice(1)
+  .filter(row =>
+    normalise(row[sc.Class]) === normalise(data.className) &&
+    normalise(row[sc.IsActive]) === 'TRUE' &&
+    (isClassTeacher || assignedSubjects.includes(normalise(row[sc.SubjectName])))
+  )
+    .map(row => ({
+      subjectName: String(row[sc.SubjectName]).trim(),
+      subjectType: String(row[sc.SubjectType]).trim()
+    }));
+  Logger.log('Student headers: ' + JSON.stringify(studentData[0]));
+  Logger.log('First 10 student rows: ' + JSON.stringify(studentData.slice(1, 11)));
+  Logger.log('Requested class: ' + data.className);
+
+  const students = studentData.slice(1)
+  .filter(row =>
+  String(row[stc.Class]).trim() === String(data.className).trim() &&
+  (
+    String(row[stc.Status]).trim() === '' ||
+    String(row[stc.Status]).trim().toLowerCase() === 'active'
+  )
+)
+  .map(row => ({
+    studentId: row[stc.StudentID],
+    studentName: row[stc.Name],
+    rollNo: row[stc.RollNo]
+  }));
+  const examinations = [
+    'Unit Test 1',
+    'Half-Yearly',
+    'Unit Test 2',
+    'Final Examination'
+  ];
+
+  const marks = marksData.slice(1)
+    .filter(row =>
+      String(row[mc.AcademicYear]).trim() === String(data.academicYear).trim() &&
+      String(row[mc.Class]).trim() === String(data.className).trim() &&
+      subjects.some(subject => subject.subjectName === String(row[mc.Subject]).trim())
+    )
+    .map(row => ({
+      examination: row[mc.Examination],
+      subjectName: row[mc.Subject],
+      studentId: row[mc.StudentID],
+      marks: row[mc.Marks],
+      grade: row[mc.Grade],
+      enteredBy: row[mc.EnteredBy]
+    }));
+    Logger.log('LIVE getMarkbookRegister teacher: ' + data.teacherId);
+    Logger.log('LIVE getMarkbookRegister student count: ' + students.length);
+    Logger.log('LIVE getMarkbookRegister database: ' + ss.getId());
+  return {
+    success: true,
+    academicYear: data.academicYear,
+    className: data.className,
+    isClassTeacher: isClassTeacher,
+    subjects: subjects,
+    examinations: examinations,
+        students: students,
+    marks: marks,
+    debugInfo: {
+      databaseId: ss.getId(),
+      totalStudentRows: studentData.length - 1,
+      requestedClass: data.className,
+      classMatches: studentData.slice(1).filter(row =>
+        String(row[stc.Class]).trim() === String(data.className).trim()
+      ).length,
+      activeMatches: studentData.slice(1).filter(row =>
+        String(row[stc.Status]).trim().toLowerCase() === 'active'
+      ).length,
+      matchedStudents: students.length
+    }
+  };
+}
+
+
+function moveStudentToDropbox(studentId) {
+  if (!String(studentId || '').trim()) {
+    throw new Error('Student ID is missing.');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const db = getDatabase();
+    const sheet = db.getSheetByName('Students');
+
+    if (!sheet) {
+      throw new Error('Students sheet was not found.');
+    }
+
+    const values = sheet.getDataRange().getValues();
+    const headers = values[0];
+
+    const idCol = headers.indexOf('StudentID');
+    const statusCol = headers.indexOf('Status');
+    const locationCol = headers.indexOf('StudentLocation');
+
+    if (idCol === -1 || statusCol === -1 || locationCol === -1) {
+      throw new Error('Required student columns are missing.');
+    }
+
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][idCol]).trim() === String(studentId).trim()) {
+
+        const status = String(values[i][statusCol] || 'Active')
+          .trim().toLowerCase();
+
+        if (status !== 'active') {
+          throw new Error('This student is not active.');
+        }
+
+        sheet.getRange(i + 1, locationCol + 1).setValue('Dropbox');
+
+        return {
+          success: true,
+          message: 'Student moved to Dropbox successfully.'
+        };
+      }
+    }
+
+    throw new Error('Student was not found.');
+
+  } finally {
+    lock.releaseLock();
+  }
+}
