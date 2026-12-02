@@ -11382,12 +11382,14 @@ studentSuggestions.style.display = 'none';
 
     let total = 0;
     let complete = majorSubjects.length > 0;
+    let hasAnyMarks = false;
     let failedMajor = false;
     let minorD = false;
 
     majorSubjects.forEach(function(subject) {
 
       let subjectTotal = 0;
+      let subjectComplete = true;
 
       examinations.forEach(function(exam) {
 
@@ -11401,7 +11403,9 @@ studentSuggestions.style.display = 'none';
             mark.marks === null || mark.marks === undefined ||
             !Number.isFinite(Number(mark.marks))) {
           complete = false;
+          subjectComplete = false;
         } else {
+          hasAnyMarks = true;
           subjectTotal += Number(mark.marks);
         }
 
@@ -11411,7 +11415,8 @@ studentSuggestions.style.display = 'none';
 
       const passMark = 35;
 
-      if (subjectTotal < passMark) {
+      // Do not mark a subject as failed until both exam marks are entered.
+      if (subjectComplete && subjectTotal < passMark) {
         failedMajor = true;
       }
 
@@ -11429,8 +11434,11 @@ studentSuggestions.style.display = 'none';
 
         if (!mark || !mark.grade) {
           complete = false;
-        } else if (String(mark.grade).trim().toUpperCase() === 'D') {
-          minorD = true;
+        } else {
+          hasAnyMarks = true;
+          if (String(mark.grade).trim().toUpperCase() === 'D') {
+            minorD = true;
+          }
         }
 
       });
@@ -11447,7 +11455,8 @@ studentSuggestions.style.display = 'none';
       ? (total / maximum) * 100
       : null,
       complete: complete,
-      eligible: complete && !failedMajor && !minorD
+      hasAnyMarks: hasAnyMarks,
+      eligible: !failedMajor && !minorD
     };
 
   }
@@ -11472,9 +11481,8 @@ studentSuggestions.style.display = 'none';
       return item.studentId === studentId;
     });
 
-    // Show a position as soon as this student's own results are complete.
-    // Other students with incomplete results are simply left out for now.
-    if (!current || !current.result.complete) {
+    // Show a provisional position once this student has entered any result.
+    if (!current || !current.result.hasAnyMarks) {
       return '--';
     }
 
@@ -11483,7 +11491,7 @@ studentSuggestions.style.display = 'none';
     }
 
     const higherScores = results.filter(function(item) {
-      return item.result.complete &&
+      return item.result.hasAnyMarks &&
              item.result.eligible &&
              item.result.total > current.result.total;
     }).length;
