@@ -2554,60 +2554,14 @@ function saveMarkbookProgress(data) {
     const assignmentData = assignmentsSheet.getDataRange().getDisplayValues();
     const classTeacherData = classTeacherSheet.getDataRange().getDisplayValues();
     const subjectData = subjectsSheet.getDataRange().getDisplayValues();
+    const studentData = studentsSheet.getDataRange().getDisplayValues();
     const settingsData = settingsSheet.getDataRange().getDisplayValues();
 
     const tc = headers(teacherData);
     const ac = headers(assignmentData);
     const cc = headers(classTeacherData);
     const sc = headers(subjectData);
-
-    const studentsLastColumn = studentsSheet.getLastColumn();
-    const studentsLastRow = studentsSheet.getLastRow();
-    const studentHeader = studentsSheet.getRange(1, 1, 1, studentsLastColumn).getDisplayValues();
-    const stc = headers(studentHeader);
-
-    const requestedStudentIds = Array.from(new Set(
-      data.subjects.reduce(function(all, entry) {
-        (Array.isArray(entry.students) ? entry.students : []).forEach(function(item) {
-          const id = normalise(item.studentId);
-          if (id) all.push(id);
-        });
-        return all;
-      }, [])
-    ));
-
-    const readRowsForIds = function(sheet, idColumn, ids, lastRow, lastColumn, display) {
-      const foundRows = [];
-      if (!idColumn || lastRow < 2) return foundRows;
-
-      ids.forEach(function(id) {
-        const found = sheet.getRange(2, idColumn, lastRow - 1, 1)
-          .createTextFinder(String(id))
-          .matchEntireCell(true)
-          .findAll();
-        found.forEach(function(cell) {
-          const rowNumber = cell.getRow();
-          if (!foundRows.some(function(item) { return item.rowNumber === rowNumber; })) {
-            foundRows.push({ rowNumber: rowNumber });
-          }
-        });
-      });
-
-      foundRows.sort(function(a, b) { return a.rowNumber - b.rowNumber; });
-      foundRows.forEach(function(item) {
-        const range = sheet.getRange(item.rowNumber, 1, 1, lastColumn);
-        item.values = display ? range.getDisplayValues()[0] : range.getValues()[0];
-      });
-      return foundRows;
-    };
-
-    const studentRows = readRowsForIds(
-      studentsSheet, stc.StudentID + 1, requestedStudentIds,
-      studentsLastRow, studentsLastColumn, true
-    );
-    const studentData = [studentHeader[0]].concat(
-      studentRows.map(function(item) { return item.values; })
-    );
+    const stc = headers(studentData);
 
     const setting = settingsData.slice(1).find(function(row) {
       return String(row[0]).trim() === 'CurrentAcademicYear';
@@ -2654,18 +2608,9 @@ function saveMarkbookProgress(data) {
       if (id) studentMap.set(id, row);
     });
 
-    const marksLastColumn = marksSheet.getLastColumn();
-    const marksLastRow = marksSheet.getLastRow();
-    const markHeader = marksSheet.getRange(1, 1, 1, marksLastColumn).getValues();
-    const mc = headers(markHeader);
-    const markRows = readRowsForIds(
-      marksSheet, mc.StudentID + 1, requestedStudentIds,
-      marksLastRow, marksLastColumn, false
-    );
-    const existingRecordsByRow = new Map();
-    markRows.forEach(function(item) {
-      existingRecordsByRow.set(item.rowNumber, item.values);
-    });
+    // Read MarkbookMarks once. Reuse the first row for its column map.
+    const markData = marksSheet.getDataRange().getValues();
+    const mc = headers(markData);
 
     readMs = Date.now() - readStartedAt;
 
@@ -2694,8 +2639,7 @@ function saveMarkbookProgress(data) {
 
     const existingMap = new Map();
 
-    markRows.forEach(function(item) {
-      const row = item.values;
+    markData.slice(1).forEach(function(row, index) {
       const key = [
         row[mc.AcademicYear],
         row[mc.Examination],
@@ -2703,7 +2647,8 @@ function saveMarkbookProgress(data) {
         row[mc.Subject],
         row[mc.StudentID]
       ].map(String).join('|');
-      existingMap.set(key, item.rowNumber);
+
+      existingMap.set(key, index + 2);
     });
 
     const now = new Date();
@@ -2805,7 +2750,7 @@ function saveMarkbookProgress(data) {
         const existingRow = existingMap.get(key);
 
         const record = existingRow
-          ? existingRecordsByRow.get(existingRow).slice()
+          ? markData[existingRow - 1].slice()
           : new Array(lastColumn).fill('');
 
         if (!existingRow) {
