@@ -12345,11 +12345,7 @@ window.scrollTo({
 }
 
 
-// Previous student
-document.getElementById('markbook-new-previous')
-  .addEventListener('click', function() {
-
-   // Autosave pending mark changes in the background.
+// Autosave pending mark changes in the background.
 function scheduleMarkbookAutosave() {
   const state = window.markbookNewEntryState;
   if (!state) return;
@@ -12547,12 +12543,24 @@ function flushMarkbookPending(manual) {
   });
 }
 
+// Previous student
+document.getElementById('markbook-new-previous')
+  .addEventListener('click', function() {
+    renderNewEntryStudent(window.markbookNewEntryIndex - 1);
+  });
+
+// Next student
+document.getElementById('markbook-new-next')
+  .addEventListener('click', function() {
+    renderNewEntryStudent(window.markbookNewEntryIndex + 1);
+  });
+
 // Save Progress manually flushes only pending changes.
 document.getElementById('markbook-new-save')
   .addEventListener('click', function() {
     flushMarkbookPending(true);
   });
 
-});</script>
+</script>
  </body>
 </html>
