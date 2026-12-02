@@ -11466,10 +11466,35 @@ studentSuggestions.style.display = 'none';
     };
   });
 
-  function classResultsComplete(results) {
-    return results.every(function(item) {
-      return item.result.complete;
+  function getPosition(studentId, results) {
+
+    const current = results.find(function(item) {
+      return item.studentId === studentId;
     });
+
+    // Show a position as soon as this student's own results are complete.
+    // Other students with incomplete results are simply left out for now.
+    if (!current || !current.result.complete) {
+      return '--';
+    }
+
+    if (!current.result.eligible) {
+      return 'Not eligible';
+    }
+
+    const higherScores = results.filter(function(item) {
+      return item.result.complete &&
+             item.result.eligible &&
+             item.result.total > current.result.total;
+    }).length;
+
+    const position = higherScores + 1;
+
+    if (position === 1) return '1st';
+    if (position === 2) return '2nd';
+    if (position === 3) return '3rd';
+
+    return position + 'th';
   }
 
   function getPosition(studentId, results) {
