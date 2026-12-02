@@ -579,10 +579,47 @@ function saveAttendance(records) {
   }
 }
 
+
 function doPost(e) {
   let payload = null;
+  let requestId = '';
 
   try {
+    // New Markbook raw-JSON request
+    const rawBody = e && e.postData && e.postData.contents
+      ? e.postData.contents
+      : '';
+
+    if (rawBody) {
+      const body = JSON.parse(rawBody);
+
+      if (
+        body.api === 'schoolDesk' &&
+        body.action === 'saveMarkbookProgress'
+      ) {
+        requestId = String(body.requestId || '');
+
+        if (!/^[a-zA-Z0-9_-]{1,100}$/.test(requestId)) {
+          throw new Error('Invalid request ID.');
+        }
+
+        const result = saveMarkbookProgress(body.args[0]);
+
+        CacheService.getScriptCache().put(
+          'markbook_save_' + requestId,
+          JSON.stringify(result),
+          300
+        );
+
+        return ContentService
+          .createTextOutput(JSON.stringify({ received: true }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+
+      throw new Error('Invalid POST action.');
+    }
+
+    // Existing upload and other POST requests
     payload = JSON.parse(e.parameter.payload || '{}');
 
     const action = payload.action;
@@ -594,41 +631,39 @@ function doPost(e) {
       result = saveClass(payload.args[0]);
     } else if (action === 'saveAttendance') {
       result = saveAttendance(payload.args[0]);
-    
-} else if (action === 'uploadStudentPhoto') {
-  result = uploadStudentPhoto(
-    payload.args[0],
-    payload.args[1]
-  );
-} else if (action === 'uploadStudentDocument') {
-  result = uploadStudentDocument(
-    payload.args[0],
-    payload.args[1],
-    payload.args[2],
-    payload.args[3],
-    payload.args[4]
-  );
-} else {
-  throw new Error('Unknown action: ' + action);
-}
-
+    } else if (action === 'uploadStudentPhoto') {
+      result = uploadStudentPhoto(
+        payload.args[0],
+        payload.args[1]
+      );
+    } else if (action === 'uploadStudentDocument') {
+      result = uploadStudentDocument(
+        payload.args[0],
+        payload.args[1],
+        payload.args[2],
+        payload.args[3],
+        payload.args[4]
+      );
+    } else {
+      throw new Error('Unknown action: ' + action);
+    }
 
     if (
-  (action === 'uploadStudentPhoto' ||
-   action === 'uploadStudentDocument') &&
-  payload.token
-) {
-  const cacheKey =
-    (action === 'uploadStudentPhoto'
-      ? 'photoUpload_'
-      : 'documentUpload_') + payload.token;
+      (action === 'uploadStudentPhoto' ||
+       action === 'uploadStudentDocument') &&
+      payload.token
+    ) {
+      const cacheKey =
+        (action === 'uploadStudentPhoto'
+          ? 'photoUpload_'
+          : 'documentUpload_') + payload.token;
 
-  CacheService.getScriptCache().put(
-    cacheKey,
-    JSON.stringify(result),
-    600
-  );
-}
+      CacheService.getScriptCache().put(
+        cacheKey,
+        JSON.stringify(result),
+        600
+      );
+    }
 
     return ContentService
       .createTextOutput(JSON.stringify(result))
@@ -640,25 +675,31 @@ function doPost(e) {
       error: err.message
     };
 
-   
-if (
-  payload &&
-  (payload.action === 'uploadStudentPhoto' ||
-   payload.action === 'uploadStudentDocument') &&
-  payload.token
-) {
-  const cacheKey =
-    (payload.action === 'uploadStudentPhoto'
-      ? 'photoUpload_'
-      : 'documentUpload_') + payload.token;
+    if (requestId) {
+      CacheService.getScriptCache().put(
+        'markbook_save_' + requestId,
+        JSON.stringify(errorResult),
+        300
+      );
+    }
 
-  CacheService.getScriptCache().put(
-    cacheKey,
-    JSON.stringify(errorResult),
-    600
-  );
-}
+    if (
+      payload &&
+      (payload.action === 'uploadStudentPhoto' ||
+       payload.action === 'uploadStudentDocument') &&
+      payload.token
+    ) {
+      const cacheKey =
+        (payload.action === 'uploadStudentPhoto'
+          ? 'photoUpload_'
+          : 'documentUpload_') + payload.token;
 
+      CacheService.getScriptCache().put(
+        cacheKey,
+        JSON.stringify(errorResult),
+        600
+      );
+    }
 
     return ContentService
       .createTextOutput(JSON.stringify(errorResult))
