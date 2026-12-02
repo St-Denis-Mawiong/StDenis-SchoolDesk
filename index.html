@@ -11636,7 +11636,7 @@ studentCard.appendChild(resultGrid);
     subjectHeading.style.display = 'flex';
     subjectHeading.style.alignItems = 'center';
     subjectHeading.style.flexWrap = 'wrap';
-    subjectHeading.style.columnGap = '12px';
+    subjectHeading.style.columnGap = '6px';
     subjectHeading.style.rowGap = '4px';
     subjectHeading.style.margin = '0 0 10px 0';
 
@@ -11670,18 +11670,25 @@ studentCard.appendChild(resultGrid);
           : '—';
       }
 
+      const totalsGroup = document.createElement('span');
+      totalsGroup.style.display = 'inline-flex';
+      totalsGroup.style.alignItems = 'center';
+      totalsGroup.style.gap = '20px';
+
       [
         { label: 'H.Y:', total: getCombinedTotal(['Unit Test 1', 'Half-Yearly']) },
         { label: 'F:', total: getCombinedTotal(['Unit Test 2', 'Final Examination']) }
       ].forEach(function(item) {
         const total = document.createElement('span');
         total.textContent = item.label + ' ' + item.total;
-        total.style.fontSize = '12px';
+        total.style.fontSize = '14px';
         total.style.fontWeight = '600';
         total.style.color = '#526079';
         total.style.whiteSpace = 'nowrap';
-        subjectHeading.appendChild(total);
+        totalsGroup.appendChild(total);
       });
+
+      subjectHeading.appendChild(totalsGroup);
     }
 
     subjectCard.appendChild(subjectHeading);
