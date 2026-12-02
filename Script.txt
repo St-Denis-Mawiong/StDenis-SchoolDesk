@@ -2575,7 +2575,7 @@ function saveMarkbookProgress(data) {
     // Cache misses/evictions and oversized cache entries safely fall back
     // to reading the live sheet.
     const readReferenceSheet = function(sheet, name) {
-      const cacheKey = 'markbook_ref_v1_' + name;
+      const cacheKey = 'markbook_ref_v2_' + name;
       const cached = referenceCache.get(cacheKey);
 
       if (cached) {
@@ -2591,7 +2591,9 @@ function saveMarkbookProgress(data) {
       const values = sheet.getDataRange().getDisplayValues();
 
       try {
-        referenceCache.put(cacheKey, JSON.stringify(values), 10);
+        // Reference data is stable during mark entry; keep it briefly so
+        // consecutive saves do not repeatedly read the same sheets.
+        referenceCache.put(cacheKey, JSON.stringify(values), 30);
       } catch (cacheError) {
         // Cache limits must never prevent a mark save.
       }
@@ -2603,7 +2605,50 @@ function saveMarkbookProgress(data) {
     const assignmentData = readReferenceSheet(assignmentsSheet, 'TeacherAssignments');
     const classTeacherData = readReferenceSheet(classTeacherSheet, 'ClassTeacherAssignments');
     const subjectData = readReferenceSheet(subjectsSheet, 'MarkbookSubjects');
-    const studentData = readReferenceSheet(studentsSheet, 'Students');
+
+    // Students can be the largest reference sheet. Cache only the four
+    // fields used for mark validation so the entry stays within CacheService
+    // per-item limits instead of silently missing on every save.
+    const studentCacheKey = 'markbook_ref_v2_Students';
+    let studentData = null;
+    const cachedStudents = referenceCache.get(studentCacheKey);
+
+    if (cachedStudents) {
+      try {
+        studentData = JSON.parse(cachedStudents);
+        cacheHits.Students = true;
+      } catch (cacheError) {
+        referenceCache.remove(studentCacheKey);
+      }
+    }
+
+    if (!studentData) {
+      cacheHits.Students = false;
+      const allStudentValues = studentsSheet.getDataRange().getDisplayValues();
+      const studentHeaders = headers(allStudentValues);
+      const requiredStudentFields = ['StudentID', 'Class', 'Status', 'Name'];
+
+      requiredStudentFields.forEach(function(field) {
+        if (studentHeaders[field] === undefined) {
+          throw new Error('Missing Students column: ' + field);
+        }
+      });
+
+      studentData = [requiredStudentFields].concat(
+        allStudentValues.slice(1).map(function(row) {
+          return requiredStudentFields.map(function(field) {
+            return row[studentHeaders[field]];
+          });
+        })
+      );
+
+      try {
+        referenceCache.put(studentCacheKey, JSON.stringify(studentData), 30);
+      } catch (cacheError) {
+        // Oversized/evicted cache entries fall back to live sheet reads.
+      }
+    }
+
     const settingsData = readReferenceSheet(settingsSheet, 'AcademicSettings');
 
     metadataReadMs = Date.now() - readStartedAt;
