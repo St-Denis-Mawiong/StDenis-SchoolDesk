@@ -10593,10 +10593,13 @@ if (!schoolDeskProfileHistory) {
   overflow-wrap: anywhere;
 }
 .teacher-directory-assignment {
-  margin-top: 7px;
+  margin-top: 6px;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.45;
   overflow-wrap: anywhere;
+}
+.teacher-directory-assignment + .teacher-directory-assignment {
+  margin-top: 2px;
 }
 #teacher-directory-message {
   padding: 18px 8px;
@@ -12896,19 +12899,19 @@ document.getElementById('markbook-new-save')
         'ID: ' + (teacher.teacherId || '—') + '  •  Phone: ' + (teacher.phone || '—'));
 
       const assignments = teacher.assignments || [];
-      const subjectText = assignments.length
-        ? assignments.map(function(item) {
-            return item.className + ' — ' + item.subjectName;
-          }).join('; ')
-        : 'No active subject assignments';
-
-      const classes = teacher.classTeacherClasses || [];
-      const classTeacherText = classes.length
-        ? 'Class teacher: ' + classes.join(', ')
-        : '';
+      const subjects = Array.from(new Set(assignments
+        .map(function(item) { return String(item.subjectName || '').trim(); })
+        .filter(Boolean)));
+      const assignedClasses = Array.from(new Set(
+        assignments.map(function(item) { return String(item.className || '').trim(); })
+          .concat(teacher.classTeacherClasses || [])
+          .filter(Boolean)
+      ));
 
       addText(card, 'div', 'teacher-directory-assignment',
-        'Subjects: ' + subjectText + (classTeacherText ? '  •  ' + classTeacherText : ''));
+        'Assigned Subjects: ' + (subjects.length ? subjects.join(', ') : '—'));
+      addText(card, 'div', 'teacher-directory-assignment',
+        'Assigned Class: ' + (assignedClasses.length ? assignedClasses.join(', ') : '—'));
 
       list.appendChild(card);
     });
