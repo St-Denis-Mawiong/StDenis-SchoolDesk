@@ -9026,11 +9026,64 @@ function renderClasses() {
           esc(c.Teacher || '—') +
           '</td><td>' +
           count +
-          '</td><td><button class="btn" type="button" data-act="edit-class" data-id="' +
+          '</td><td><button class="btn" type="button" data-act="export-class" data-class="' +
+          esc(c.ClassName) +
+          '">Export</button> <button class="btn" type="button" data-act="edit-class" data-id="' +
           esc(String(c.ClassID || '')) +
           '">Edit</button></td></tr>';
       }).join('')
     : '<tr><td colspan="4" class="empty">No classes yet. Add a test class to begin.</td></tr>';
+}
+
+function exportClassStudents(className) {
+  const students = state.students.filter(function(student) {
+    return student.Class === className &&
+      String(student.Status || 'Active').toLowerCase() === 'active';
+  });
+
+  if (!students.length) {
+    toast('No active students to export in ' + className + '.');
+    return;
+  }
+
+  const columns = [
+    ['Sl. No.', function(student, index) { return index + 1; }],
+    ['Student Name', function(student) { return student.Name || ''; }],
+    ['Student ID', function(student) { return student.StudentID || ''; }],
+    ['Gender', function(student) { return student.Gender || ''; }],
+    ['Status', function(student) { return student.Status || 'Active'; }]
+  ];
+
+  function csvCell(value) {
+    return '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"';
+  }
+
+  const csv = [
+    columns.map(function(column) { return csvCell(column[0]); }).join(','),
+    ...students.map(function(student, index) {
+      return columns.map(function(column) {
+        return csvCell(column[1](student, index));
+      }).join(',');
+    })
+  ].join('\r\n');
+
+  const blob = new Blob(['\uFEFF' + csv], {
+    type: 'text/csv;charset=utf-8;'
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const safeClassName = String(className)
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .trim();
+
+  link.href = url;
+  link.download = safeClassName + ' - Student List.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+
+  toast('Exported ' + students.length + ' students from ' + className + '.');
 }
 
 function viewClassStudents(className) {
@@ -9400,6 +9453,12 @@ return;
   }
 
     
+  const exportClassBtn = e.target.closest('[data-act="export-class"]');
+  if (exportClassBtn) {
+    exportClassStudents(exportClassBtn.dataset.class);
+    return;
+  }
+
   const classBtn = e.target.closest('[data-act="view-class"]');
   if (classBtn) {
     viewClassStudents(classBtn.dataset.class);
