@@ -12961,6 +12961,10 @@ document.getElementById('markbook-new-save')
       closeDirectory();
     }
   });
+
+  // Preload teacher data in the background after the app has started.
+  // The existing loaded/loading flags prevent duplicate requests on click.
+  setTimeout(loadDirectory, 3000);
 })();
 
 </script>
