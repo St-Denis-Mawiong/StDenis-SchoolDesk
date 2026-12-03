@@ -5283,7 +5283,7 @@ header .profile small {
     <header>
       <button id="mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
       <div class="crumb">St. Denis&nbsp; / &nbsp;<strong id="crumb">Dashboard</strong></div>
-      <div class="profile"><div class="avatar">A</div><div><strong>Teachers</strong><small>of St. Denis</small></div></div>
+      <button type="button" id="open-teacher-directory" class="profile" aria-label="Open Teachers of St. Denis directory" style="border:0;background:transparent;padding:0;color:inherit;text-align:left;"><span class="avatar">A</span><span><strong>Teachers</strong><small>of St. Denis</small></span></button>
     </header>
     <div class="content">
       <div id="message" class="notice hidden"></div>
@@ -9750,6 +9750,23 @@ if (!schoolDeskProfileHistory) {
 </div> <!-- closes student-profile-modal -->
   
 <!-- SchoolDesk Student Photo Crop Tool -->
+
+<div id="teacher-directory-modal" class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="teacher-directory-title">
+  <div class="profile-backdrop" data-act="close-teacher-directory"></div>
+  <div class="profile-card">
+    <button type="button" class="profile-close" data-act="close-teacher-directory" aria-label="Close directory">&times;</button>
+    <div class="profile-header">
+      <div>
+        <h2 id="teacher-directory-title">Teachers of St. Denis</h2>
+        <p>Active teaching staff directory</p>
+      </div>
+    </div>
+    <input id="teacher-directory-search" type="search" placeholder="Search name, ID, phone, class or subject" aria-label="Search teachers">
+    <div id="teacher-directory-message" role="status">Loading teachers...</div>
+    <div id="teacher-directory-list"></div>
+  </div>
+</div>
+
 <div id="photo-crop-modal" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,0.78); align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">
   <div style="width:100%; max-width:480px; max-height:92vh; overflow:auto; background:#ffffff; color:#183b32; border-radius:20px; padding:20px; box-sizing:border-box; box-shadow:0 20px 60px rgba(0,0,0,0.35);">
 
@@ -10524,6 +10541,76 @@ if (!schoolDeskProfileHistory) {
   #tc-preview-footer {
     padding: 10px;
   }
+}
+
+
+/* Teachers Directory */
+#teacher-directory-modal .profile-card {
+  width: min(100%, 620px);
+  max-height: 88vh;
+  padding: 22px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+#teacher-directory-modal .profile-header {
+  padding: 2px 42px 14px 0;
+  margin-bottom: 14px;
+}
+#teacher-directory-modal .profile-header h2 {
+  margin: 0;
+  font-size: 19px;
+}
+#teacher-directory-modal .profile-header p {
+  margin-top: 3px;
+}
+#teacher-directory-search {
+  margin: 0 0 12px;
+}
+#teacher-directory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.teacher-directory-item {
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.teacher-directory-item strong {
+  display: block;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.teacher-directory-meta {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.teacher-directory-assignment {
+  margin-top: 7px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#teacher-directory-message {
+  padding: 18px 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  #teacher-directory-modal { padding: 10px; }
+  #teacher-directory-modal .profile-card {
+    padding: 18px 14px;
+    max-height: 90vh;
+  }
+  #teacher-directory-list { max-height: 58vh; }
 }
 
 </style>
@@ -12751,6 +12838,125 @@ document.getElementById('markbook-new-save')
   .addEventListener('click', function() {
     flushMarkbookPending(true);
   });
+
+
+/* Teachers of St. Denis directory */
+(function() {
+  const openButton = document.getElementById('open-teacher-directory');
+  const modal = document.getElementById('teacher-directory-modal');
+  const searchInput = document.getElementById('teacher-directory-search');
+  const list = document.getElementById('teacher-directory-list');
+  const message = document.getElementById('teacher-directory-message');
+  if (!openButton || !modal || !searchInput || !list || !message) return;
+
+  let teachers = [];
+  let loaded = false;
+  let loading = false;
+
+  function closeDirectory() {
+    modal.classList.remove('active');
+  }
+
+  function addText(parent, tag, className, value) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = value;
+    parent.appendChild(node);
+    return node;
+  }
+
+  function renderDirectory() {
+    const query = searchInput.value.trim().toLowerCase();
+    const filtered = teachers.filter(function(teacher) {
+      const searchable = [
+        teacher.teacherName, teacher.teacherId, teacher.phone,
+        (teacher.assignments || []).map(function(item) {
+          return item.className + ' ' + item.subjectName;
+        }).join(' '),
+        (teacher.classTeacherClasses || []).join(' ')
+      ].join(' ').toLowerCase();
+      return searchable.includes(query);
+    });
+
+    list.replaceChildren();
+    if (!filtered.length) {
+      message.textContent = teachers.length
+        ? 'No teachers match your search.'
+        : 'No active teachers found.';
+      message.hidden = false;
+      return;
+    }
+
+    message.hidden = true;
+    filtered.forEach(function(teacher) {
+      const card = document.createElement('div');
+      card.className = 'teacher-directory-item';
+      addText(card, 'strong', '', teacher.teacherName || 'Unnamed teacher');
+      addText(card, 'div', 'teacher-directory-meta',
+        'ID: ' + (teacher.teacherId || '—') + '  •  Phone: ' + (teacher.phone || '—'));
+
+      const assignments = teacher.assignments || [];
+      const subjectText = assignments.length
+        ? assignments.map(function(item) {
+            return item.className + ' — ' + item.subjectName;
+          }).join('; ')
+        : 'No active subject assignments';
+
+      const classes = teacher.classTeacherClasses || [];
+      const classTeacherText = classes.length
+        ? 'Class teacher: ' + classes.join(', ')
+        : '';
+
+      addText(card, 'div', 'teacher-directory-assignment',
+        'Subjects: ' + subjectText + (classTeacherText ? '  •  ' + classTeacherText : ''));
+
+      list.appendChild(card);
+    });
+  }
+
+  function loadDirectory() {
+    if (loaded || loading) {
+      if (loaded) renderDirectory();
+      return;
+    }
+
+    loading = true;
+    message.hidden = false;
+    message.textContent = 'Loading teachers...';
+    list.replaceChildren();
+
+    callServer('getTeacherDirectory', [], function(result) {
+      loading = false;
+      teachers = result && Array.isArray(result.teachers) ? result.teachers : [];
+      loaded = true;
+      renderDirectory();
+    }, function(error) {
+      loading = false;
+      message.hidden = false;
+      message.textContent = 'Could not load the teacher directory. ' +
+        (error && error.message ? error.message : 'Please try again.');
+    }, true);
+  }
+
+  openButton.addEventListener('click', function() {
+    modal.classList.add('active');
+    searchInput.value = '';
+    loadDirectory();
+    setTimeout(function() { searchInput.focus(); }, 50);
+  });
+
+  modal.querySelectorAll('[data-act="close-teacher-directory"]').forEach(function(el) {
+    el.addEventListener('click', closeDirectory);
+  });
+
+  searchInput.addEventListener('input', renderDirectory);
+
+  document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape' && modal.classList.contains('active')) {
+      closeDirectory();
+    }
+  });
+})();
 
 </script>
  </body>
