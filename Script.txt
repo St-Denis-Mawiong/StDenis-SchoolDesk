@@ -2421,7 +2421,7 @@ if (!hasAssignment && !isClassTeacher) {
 }
 
     if (isMinor) {
-      if (!['A', 'B', 'C', 'D'].includes(item.grade)) {
+      if (!['A+', 'A', 'B', 'C', 'D'].includes(item.grade)) {
         throw new Error('Invalid grade for ' + student[studentCols.Name]);
       }
     } else {
@@ -2977,7 +2977,7 @@ function saveMarkbookProgress(data) {
         if (isMinor) {
           const grade = normalise(item.grade);
 
-          if (!['A', 'B', 'C', 'D'].includes(grade)) {
+          if (!['A+', 'A', 'B', 'C', 'D'].includes(grade)) {
             throw new Error('Invalid grade for ' + student[stc.Name]);
           }
 
