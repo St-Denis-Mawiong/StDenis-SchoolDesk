@@ -3223,7 +3223,12 @@ function getMarkbookRegister(data) {
   const assignmentData = readTimedSheet(assignmentSheet, 'teacherAssignmentsRead');
   const classTeacherData = readTimedSheet(classTeacherSheet, 'classTeacherAssignmentsRead');
   const subjectData = readTimedSheet(subjectSheet, 'markbookSubjectsRead');
-  const marksData = readTimedSheet(marksSheet, 'markbookMarksRead');
+  const marksReadStartedAt = Date.now();
+  const lastMarkRow = marksSheet.getLastRow();
+  const marksData = lastMarkRow > 0
+    ? marksSheet.getRange(1, 1, lastMarkRow, 13).getDisplayValues()
+    : [[]];
+  timingMs.markbookMarksRead = Date.now() - marksReadStartedAt;
   const studentData = readTimedSheet(studentsSheet, 'studentsRead');
 
   function columns(headers) {
