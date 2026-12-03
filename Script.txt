@@ -84,6 +84,8 @@ function doGet(e) {
   result = getCurrentAcademicYear();
   } else if (p.action === 'getMarkbookRegister') {
   result = getMarkbookRegister(args[0]);
+} else if (p.action === 'getTeacherDirectory') {
+  result = getTeacherDirectory();
 } else if (p.action === 'getTeacherAccess') {
   result = getTeacherAccess(args[0]);
  } else if (p.action === 'saveMarkbookMarks') {
@@ -1939,6 +1941,107 @@ function testMarkbookConnection() {
   Logger.log(JSON.stringify(result));
 }
 
+
+
+function getTeacherDirectory() {
+  const databaseId = PropertiesService.getScriptProperties()
+    .getProperty('SCHOOLDESK_DATABASE_ID');
+  if (!databaseId) throw new Error('SchoolDesk database is not configured.');
+
+  const ss = SpreadsheetApp.openById(databaseId);
+  const teacherSheet = ss.getSheetByName('Teachers');
+  const assignmentSheet = ss.getSheetByName('TeacherAssignments');
+  const classTeacherSheet = ss.getSheetByName('ClassTeacherAssignments');
+
+  if (!teacherSheet || !assignmentSheet || !classTeacherSheet) {
+    throw new Error('Teacher directory sheets not found.');
+  }
+
+  const teacherData = teacherSheet.getDataRange().getDisplayValues();
+  const assignmentData = assignmentSheet.getDataRange().getDisplayValues();
+  const classTeacherData = classTeacherSheet.getDataRange().getDisplayValues();
+
+  if (!teacherData.length) return { success: true, teachers: [] };
+
+  const teacherHeaders = teacherData[0];
+  const assignmentHeaders = assignmentData.length ? assignmentData[0] : [];
+  const classTeacherHeaders = classTeacherData.length ? classTeacherData[0] : [];
+
+  function column(headers, name) {
+    const index = headers.indexOf(name);
+    if (index < 0) throw new Error('Missing column: ' + name);
+    return index;
+  }
+
+  const tId = column(teacherHeaders, 'TeacherID');
+  const tName = column(teacherHeaders, 'TeacherName');
+  const tPhone = column(teacherHeaders, 'Phone');
+  const tActive = column(teacherHeaders, 'IsActive');
+
+  const aId = assignmentHeaders.indexOf('TeacherID');
+  const aClass = assignmentHeaders.indexOf('Class');
+  const aSubject = assignmentHeaders.indexOf('SubjectName');
+  const aActive = assignmentHeaders.indexOf('IsActive');
+
+  const cId = classTeacherHeaders.indexOf('TeacherID');
+  const cClass = classTeacherHeaders.indexOf('Class');
+  const cActive = classTeacherHeaders.indexOf('IsActive');
+
+  function isActive(value) {
+    return String(value || '').trim().toUpperCase() === 'TRUE';
+  }
+  function normalise(value) {
+    return String(value || '').trim().toUpperCase();
+  }
+
+  const teachers = [];
+  for (let i = 1; i < teacherData.length; i++) {
+    const row = teacherData[i];
+    if (!isActive(row[tActive])) continue;
+
+    const teacherId = row[tId];
+    const teacher = {
+      teacherId: teacherId,
+      teacherName: row[tName],
+      phone: row[tPhone],
+      assignments: [],
+      classTeacherClasses: []
+    };
+
+    for (let j = 1; j < assignmentData.length; j++) {
+      const assignment = assignmentData[j];
+      if (
+        aId >= 0 && aClass >= 0 && aSubject >= 0 && aActive >= 0 &&
+        normalise(assignment[aId]) === normalise(teacherId) &&
+        isActive(assignment[aActive])
+      ) {
+        teacher.assignments.push({
+          className: assignment[aClass],
+          subjectName: assignment[aSubject]
+        });
+      }
+    }
+
+    for (let j = 1; j < classTeacherData.length; j++) {
+      const classTeacher = classTeacherData[j];
+      if (
+        cId >= 0 && cClass >= 0 && cActive >= 0 &&
+        normalise(classTeacher[cId]) === normalise(teacherId) &&
+        isActive(classTeacher[cActive])
+      ) {
+        teacher.classTeacherClasses.push(classTeacher[cClass]);
+      }
+    }
+
+    teachers.push(teacher);
+  }
+
+  teachers.sort(function(a, b) {
+    return String(a.teacherName || '').localeCompare(String(b.teacherName || ''));
+  });
+
+  return { success: true, teachers: teachers };
+}
 
 function getTeacherAccess(phone) {
   const ss = SpreadsheetApp.openById(
