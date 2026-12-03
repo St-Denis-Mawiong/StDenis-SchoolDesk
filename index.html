@@ -11557,76 +11557,26 @@ studentSuggestions.style.display = 'none';
     return position + 'th';
   }
 
-  function createResultSection(title, result, position) {
+  // Combine Half-Yearly and Final for the overall Promotion result.
+  const promotionResults = data.students.map(function(item) {
+    const half = getStudentResult(item, 'Half-Yearly');
+    const final = getStudentResult(item, 'Final');
+    const maximum = half.maximum + final.maximum;
 
-    const section = document.createElement('div');
-    section.style.minWidth = '0';
-    section.style.padding = '12px';
-    section.style.marginBottom = '12px';
-    section.style.border = '1px solid #ddd';
-    section.style.borderRadius = '10px';
-    section.style.background = '#f8f6ef';
-
-    const heading = document.createElement('h4');
-    heading.textContent = title;
-    heading.style.margin = '0 0 12px 0';
-    heading.style.fontSize = '14px';
-    section.appendChild(heading);
-
-    const grid = document.createElement('div');
-    grid.style.minWidth = '0';
-    grid.style.display = 'grid';
-    grid.style.gridTemplateColumns = 'minmax(0, 1fr)';
-    grid.style.gap = '8px';
-
-  function addResult(label, value) {
-
-  const line = document.createElement('div');
-  line.style.display = 'flex';
-  line.style.flexDirection = 'column';
-  line.style.alignItems = 'flex-start';
-  line.style.gap = '2px';
-  line.style.marginBottom = '6px';
-  line.style.minWidth = '0';
-
-  const small = document.createElement('small');
-  small.textContent = label;
-  small.style.color = '#666';
-  small.style.fontSize = 'clamp(9px, 1.1vw, 11px)';
-
-  const strong = document.createElement('strong');
-  strong.textContent = value;
-  strong.style.fontSize = 'clamp(12px, 1.2vw, 14px)';
-  strong.style.textAlign = 'left';
-  strong.style.whiteSpace = 'normal';
-
-  line.appendChild(small);
-  line.appendChild(strong);
-  grid.appendChild(line);
-}
-
-    addResult(
-  'Total Marks',
-  result.total
-);
-
-addResult(
-  'Percentage',
-  result.percentage !== null && result.percentage !== undefined
-    ? result.percentage.toFixed(2) + '%'
-    : '--'
-);
-
-    section.appendChild(grid);
-
-    const positionText = document.createElement('p');
-    positionText.style.margin = '12px 0 0 0';
-    positionText.textContent = 'Position: ' + position;
-    positionText.style.fontSize = '11px';
-    section.appendChild(positionText);
-
-    return section;
-  }
+    return {
+      studentId: item.studentId,
+      result: {
+        total: half.total + final.total,
+        maximum: maximum,
+        percentage: half.percentage !== null && final.percentage !== null
+          ? (half.percentage + final.percentage) / 2
+          : null,
+        complete: half.complete && final.complete,
+        hasAnyMarks: half.hasAnyMarks || final.hasAnyMarks,
+        eligible: half.eligible && final.eligible
+      }
+    };
+  });
 
   const halfResult = halfResults.find(function(item) {
     return item.studentId === student.studentId;
@@ -11636,45 +11586,150 @@ addResult(
     return item.studentId === student.studentId;
   }).result;
 
- const resultGrid = document.createElement('div');
+  const promotionResult = promotionResults.find(function(item) {
+    return item.studentId === student.studentId;
+  }).result;
+
+  function createCompactPeriodCell(title, result, position) {
+    const cell = document.createElement('div');
+    cell.style.minWidth = '0';
+    cell.style.padding = '8px';
+    cell.style.borderRadius = '7px';
+    cell.style.background = '#f8f6ef';
+
+    const heading = document.createElement('div');
+    heading.textContent = title;
+    heading.style.marginBottom = '6px';
+    heading.style.fontSize = '11px';
+    heading.style.fontWeight = '700';
+    heading.style.color = '#285849';
+    cell.appendChild(heading);
+
+    const metrics = document.createElement('div');
+    metrics.style.display = 'grid';
+    metrics.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
+    metrics.style.gap = '5px';
+
+    function addMetric(label, value) {
+      const item = document.createElement('div');
+      item.style.minWidth = '0';
+      item.style.display = 'flex';
+      item.style.flexDirection = 'column';
+      item.style.gap = '2px';
+
+      const caption = document.createElement('small');
+      caption.textContent = label;
+      caption.style.fontSize = '9px';
+      caption.style.color = '#666';
+
+      const strong = document.createElement('strong');
+      strong.textContent = value;
+      strong.style.fontSize = '12px';
+      strong.style.overflowWrap = 'anywhere';
+
+      item.appendChild(caption);
+      item.appendChild(strong);
+      metrics.appendChild(item);
+    }
+
+    addMetric('Total', String(result.total));
+    addMetric(
+      'Percentage',
+      result.percentage !== null && result.percentage !== undefined
+        ? result.percentage.toFixed(2) + '%'
+        : '--'
+    );
+
+    cell.appendChild(metrics);
+
+    const positionText = document.createElement('div');
+    positionText.textContent = 'Position: ' + position;
+    positionText.style.marginTop = '6px';
+    positionText.style.fontSize = '9px';
+    positionText.style.color = '#666';
+    cell.appendChild(positionText);
+
+    return cell;
+  }
+
+  const resultGrid = document.createElement('div');
   resultGrid.className = 'student-result-grid';
   resultGrid.style.display = 'grid';
-  resultGrid.style.gap = '8px';
-if (!document.getElementById('student-result-responsive-style')) {
+  resultGrid.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
+  resultGrid.style.gap = '7px';
+  resultGrid.style.minWidth = '0';
+  resultGrid.style.padding = '9px';
+  resultGrid.style.marginBottom = '12px';
+  resultGrid.style.border = '1px solid #ddd';
+  resultGrid.style.borderRadius = '9px';
+  resultGrid.style.background = '#fff';
 
-const style = document.createElement('style');
-style.id = 'student-result-responsive-style';
+  const summaryHeading = document.createElement('h4');
+  summaryHeading.textContent = 'Academic Summary';
+  summaryHeading.style.gridColumn = '1 / -1';
+  summaryHeading.style.margin = '0';
+  summaryHeading.style.fontSize = '12px';
+  resultGrid.appendChild(summaryHeading);
 
-style.textContent = `
-  .student-result-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  resultGrid.appendChild(
+    createCompactPeriodCell(
+      'HALF-YEARLY',
+      halfResult,
+      getPosition(student.studentId, halfResults)
+    )
+  );
 
-   @media (max-width: 399px) {
-    .student-result-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-`;
-  document.head.appendChild(style);
-}
-resultGrid.appendChild(
-  createResultSection(
-    'Half-Yearly',
-    halfResult,
-    getPosition(student.studentId, halfResults)
-  )
-);
+  resultGrid.appendChild(
+    createCompactPeriodCell(
+      'FINAL',
+      finalResult,
+      getPosition(student.studentId, finalResults)
+    )
+  );
 
-resultGrid.appendChild(
-  createResultSection(
-    'Final',
-    finalResult,
-    getPosition(student.studentId, finalResults)
-  )
-);
+  const promotionRow = document.createElement('div');
+  promotionRow.style.gridColumn = '1 / -1';
+  promotionRow.style.display = 'flex';
+  promotionRow.style.alignItems = 'center';
+  promotionRow.style.justifyContent = 'space-between';
+  promotionRow.style.flexWrap = 'wrap';
+  promotionRow.style.gap = '6px';
+  promotionRow.style.paddingTop = '7px';
+  promotionRow.style.borderTop = '1px solid #e5e5e5';
 
-studentCard.appendChild(resultGrid);
+  const promotionInfo = document.createElement('div');
+  promotionInfo.style.minWidth = '0';
+
+  const promotionHeading = document.createElement('div');
+  promotionHeading.textContent = 'PROMOTION';
+  promotionHeading.style.fontSize = '10px';
+  promotionHeading.style.fontWeight = '700';
+  promotionHeading.style.color = '#285849';
+
+  const promotionDetails = document.createElement('div');
+  promotionDetails.textContent =
+    'Total: ' + promotionResult.total +
+    '  |  Position: ' + getPosition(student.studentId, promotionResults);
+  promotionDetails.style.marginTop = '2px';
+  promotionDetails.style.fontSize = '9px';
+  promotionDetails.style.color = '#666';
+
+  promotionInfo.appendChild(promotionHeading);
+  promotionInfo.appendChild(promotionDetails);
+
+  const promotionPercentage = document.createElement('strong');
+  promotionPercentage.textContent =
+    promotionResult.percentage !== null && promotionResult.percentage !== undefined
+      ? promotionResult.percentage.toFixed(2) + '%'
+      : '--';
+  promotionPercentage.style.fontSize = '15px';
+  promotionPercentage.style.whiteSpace = 'nowrap';
+
+  promotionRow.appendChild(promotionInfo);
+  promotionRow.appendChild(promotionPercentage);
+  resultGrid.appendChild(promotionRow);
+
+  studentCard.appendChild(resultGrid);
 
   orderMarkbookSubjects(data.subjects).forEach(function(subject) {
 
