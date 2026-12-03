@@ -3184,10 +3184,22 @@ function getCurrentAcademicYear() {
 }
 
 function getMarkbookRegister(data) {
+  const timingStartedAt = Date.now();
+  const timingMs = {};
+  let timingStepStartedAt = Date.now();
+
   const ss = SpreadsheetApp.openById(
     PropertiesService.getScriptProperties()
       .getProperty('SCHOOLDESK_DATABASE_ID')
   );
+  timingMs.openDatabase = Date.now() - timingStepStartedAt;
+
+  function readTimedSheet(sheet, label) {
+    const startedAt = Date.now();
+    const values = sheet.getDataRange().getDisplayValues();
+    timingMs[label] = Date.now() - startedAt;
+    return values;
+  }
 
   if (!data || !data.teacherId || !data.className || !data.academicYear) {
     throw new Error('Missing markbook details.');
@@ -3207,12 +3219,12 @@ function getMarkbookRegister(data) {
     throw new Error('Markbook database sheets not found.');
   }
 
-  const teacherData = teacherSheet.getDataRange().getDisplayValues();
-  const assignmentData = assignmentSheet.getDataRange().getDisplayValues();
-  const classTeacherData = classTeacherSheet.getDataRange().getDisplayValues();
-  const subjectData = subjectSheet.getDataRange().getDisplayValues();
-  const marksData = marksSheet.getDataRange().getDisplayValues();
-  const studentData = studentsSheet.getDataRange().getDisplayValues();
+  const teacherData = readTimedSheet(teacherSheet, 'teachersRead');
+  const assignmentData = readTimedSheet(assignmentSheet, 'teacherAssignmentsRead');
+  const classTeacherData = readTimedSheet(classTeacherSheet, 'classTeacherAssignmentsRead');
+  const subjectData = readTimedSheet(subjectSheet, 'markbookSubjectsRead');
+  const marksData = readTimedSheet(marksSheet, 'markbookMarksRead');
+  const studentData = readTimedSheet(studentsSheet, 'studentsRead');
 
   function columns(headers) {
     const result = {};
@@ -3325,6 +3337,8 @@ function getMarkbookRegister(data) {
       enteredBy: row[mc.EnteredBy]
     }));
 
+  timingMs.totalBeforeResponse = Date.now() - timingStartedAt;
+
   return {
     success: true,
     academicYear: data.academicYear,
@@ -3340,7 +3354,8 @@ function getMarkbookRegister(data) {
       requestedClass: data.className,
       classMatches: classMatches,
       activeMatches: activeMatches,
-      matchedStudents: students.length
+      matchedStudents: students.length,
+      timingMs: timingMs
     }
   };
 }
