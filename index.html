@@ -12346,8 +12346,15 @@ document.getElementById('markbook-new-load')
       className: selectedClass,
       academicYear: academicYear
     };
+    const loadStudentsStartedAt = performance.now();
+    console.log('[Markbook] Load Students started:', new Date().toLocaleTimeString());
     console.log('Markbook request:', payload);
+
     callServer('getMarkbookRegister', [payload], function(data) {
+
+      const responseSeconds =
+        ((performance.now() - loadStudentsStartedAt) / 1000).toFixed(2);
+      console.log('[Markbook] Backend response received in ' + responseSeconds + ' seconds.');
 
       button.disabled = false;
       button.textContent = 'Load Students';
@@ -12406,7 +12413,15 @@ document.getElementById('markbook-new-load')
       window.markbookPushScreen('new-workspace');
       renderNewEntryStudent(0);
 
+      const totalSeconds =
+        ((performance.now() - loadStudentsStartedAt) / 1000).toFixed(2);
+      console.log('[Markbook] Load Students completed in ' + totalSeconds + ' seconds.');
+
     }, function(error) {
+
+      const failedSeconds =
+        ((performance.now() - loadStudentsStartedAt) / 1000).toFixed(2);
+      console.log('[Markbook] Load Students failed after ' + failedSeconds + ' seconds.', error);
 
       button.disabled = false;
       button.textContent = 'Load Students';
