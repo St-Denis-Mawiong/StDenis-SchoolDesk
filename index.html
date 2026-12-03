@@ -12903,9 +12903,11 @@ document.getElementById('markbook-new-save')
         .map(function(item) { return String(item.subjectName || '').trim(); })
         .filter(Boolean)));
       const assignedClasses = Array.from(new Set(
-        assignments.map(function(item) { return String(item.className || '').trim(); })
-          .concat(teacher.classTeacherClasses || [])
-          .filter(Boolean)
+        assignments.map(function(item) {
+          return String(item.className || '').trim().replace(/^Class\\s+/i, '');
+        }).concat((teacher.classTeacherClasses || []).map(function(className) {
+          return String(className || '').trim().replace(/^Class\\s+/i, '');
+        })).filter(Boolean)
       ));
 
       addText(card, 'div', 'teacher-directory-assignment',
