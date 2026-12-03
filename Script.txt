@@ -3219,9 +3219,10 @@ function getMarkbookRegister(data) {
     headers.forEach((header, index) => result[header] = index);
     return result;
   }
+
   function normalise(value) {
-  return String(value || '').trim().toUpperCase();
-}
+    return String(value || '').trim().toUpperCase();
+  }
 
   const tc = columns(teacherData[0]);
   const ac = columns(assignmentData[0]);
@@ -3246,11 +3247,11 @@ function getMarkbookRegister(data) {
   );
 
   const assignedSubjects = assignmentData.slice(1)
-  .filter(row =>
-    normalise(row[ac.TeacherID]) === normalise(data.teacherId) &&
-    normalise(row[ac.Class]) === normalise(data.className) &&
-    normalise(row[ac.IsActive]) === 'TRUE'
-  )
+    .filter(row =>
+      normalise(row[ac.TeacherID]) === normalise(data.teacherId) &&
+      normalise(row[ac.Class]) === normalise(data.className) &&
+      normalise(row[ac.IsActive]) === 'TRUE'
+    )
     .map(row => normalise(row[ac.SubjectName]));
 
   if (!isClassTeacher && assignedSubjects.length === 0) {
@@ -3258,32 +3259,44 @@ function getMarkbookRegister(data) {
   }
 
   const subjects = subjectData.slice(1)
-  .filter(row =>
-    normalise(row[sc.Class]) === normalise(data.className) &&
-    normalise(row[sc.IsActive]) === 'TRUE' &&
-    (isClassTeacher || assignedSubjects.includes(normalise(row[sc.SubjectName])))
-  )
+    .filter(row =>
+      normalise(row[sc.Class]) === normalise(data.className) &&
+      normalise(row[sc.IsActive]) === 'TRUE' &&
+      (isClassTeacher || assignedSubjects.includes(normalise(row[sc.SubjectName])))
+    )
     .map(row => ({
       subjectName: String(row[sc.SubjectName]).trim(),
       subjectType: String(row[sc.SubjectType]).trim()
     }));
-  Logger.log('Student headers: ' + JSON.stringify(studentData[0]));
-  Logger.log('First 10 student rows: ' + JSON.stringify(studentData.slice(1, 11)));
-  Logger.log('Requested class: ' + data.className);
 
-  const students = studentData.slice(1)
-  .filter(row =>
-  String(row[stc.Class]).trim() === String(data.className).trim() &&
-  (
-    String(row[stc.Status]).trim() === '' ||
-    String(row[stc.Status]).trim().toLowerCase() === 'active'
-  )
-)
-  .map(row => ({
-    studentId: row[stc.StudentID],
-    studentName: row[stc.Name],
-    rollNo: row[stc.RollNo]
-  }));
+  const subjectNames = new Set(
+    subjects.map(subject => normalise(subject.subjectName))
+  );
+
+  const students = [];
+  let classMatches = 0;
+  let activeMatches = 0;
+
+  studentData.slice(1).forEach(row => {
+    const rowClass = String(row[stc.Class]).trim();
+    const rowStatus = String(row[stc.Status]).trim().toLowerCase();
+
+    if (rowClass === String(data.className).trim()) {
+      classMatches++;
+      if (rowStatus === '' || rowStatus === 'active') {
+        students.push({
+          studentId: row[stc.StudentID],
+          studentName: row[stc.Name],
+          rollNo: row[stc.RollNo]
+        });
+      }
+    }
+
+    if (rowStatus === 'active') {
+      activeMatches++;
+    }
+  });
+
   const examinations = [
     'Unit Test 1',
     'Half-Yearly',
@@ -3291,11 +3304,17 @@ function getMarkbookRegister(data) {
     'Final Examination'
   ];
 
+  // New Mark Entry sends one examination. The existing View Markbook
+  // screen omits it and continues receiving marks for all examinations.
+  const selectedExamination = String(data.examination || '').trim();
+
   const marks = marksData.slice(1)
     .filter(row =>
       String(row[mc.AcademicYear]).trim() === String(data.academicYear).trim() &&
       String(row[mc.Class]).trim() === String(data.className).trim() &&
-      subjects.some(subject => subject.subjectName === String(row[mc.Subject]).trim())
+      subjectNames.has(normalise(row[mc.Subject])) &&
+      (!selectedExamination ||
+        String(row[mc.Examination]).trim() === selectedExamination)
     )
     .map(row => ({
       examination: row[mc.Examination],
@@ -3305,9 +3324,7 @@ function getMarkbookRegister(data) {
       grade: row[mc.Grade],
       enteredBy: row[mc.EnteredBy]
     }));
-    Logger.log('LIVE getMarkbookRegister teacher: ' + data.teacherId);
-    Logger.log('LIVE getMarkbookRegister student count: ' + students.length);
-    Logger.log('LIVE getMarkbookRegister database: ' + ss.getId());
+
   return {
     success: true,
     academicYear: data.academicYear,
@@ -3315,23 +3332,18 @@ function getMarkbookRegister(data) {
     isClassTeacher: isClassTeacher,
     subjects: subjects,
     examinations: examinations,
-        students: students,
+    students: students,
     marks: marks,
     debugInfo: {
       databaseId: ss.getId(),
       totalStudentRows: studentData.length - 1,
       requestedClass: data.className,
-      classMatches: studentData.slice(1).filter(row =>
-        String(row[stc.Class]).trim() === String(data.className).trim()
-      ).length,
-      activeMatches: studentData.slice(1).filter(row =>
-        String(row[stc.Status]).trim().toLowerCase() === 'active'
-      ).length,
+      classMatches: classMatches,
+      activeMatches: activeMatches,
       matchedStudents: students.length
     }
   };
 }
-
 
 function moveStudentToDropbox(studentId) {
   if (!String(studentId || '').trim()) {
