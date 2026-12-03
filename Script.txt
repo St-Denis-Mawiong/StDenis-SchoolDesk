@@ -3188,48 +3188,129 @@ function getMarkbookRegister(data) {
   const timingMs = {};
   let timingStepStartedAt = Date.now();
 
+  if (!data || !data.teacherId || !data.className || !data.academicYear) {
+    throw new Error('Missing markbook details.');
+  }
+
   const ss = SpreadsheetApp.openById(
     PropertiesService.getScriptProperties()
       .getProperty('SCHOOLDESK_DATABASE_ID')
   );
   timingMs.openDatabase = Date.now() - timingStepStartedAt;
 
-  function readTimedSheet(sheet, label) {
-    const startedAt = Date.now();
-    const values = sheet.getDataRange().getDisplayValues();
-    timingMs[label] = Date.now() - startedAt;
-    return values;
+  const sheetNames = [
+    'Teachers',
+    'TeacherAssignments',
+    'ClassTeacherAssignments',
+    'MarkbookSubjects',
+    'MarkbookMarks',
+    'Students'
+  ];
+  const sheets = {};
+  sheetNames.forEach(name => {
+    sheets[name] = ss.getSheetByName(name);
+    if (!sheets[name]) {
+      throw new Error('Markbook database sheets not found.');
+    }
+  });
+
+  // Keep the same displayed text values as getDisplayValues(), while
+  // retrieving all six tables in one Sheets API request.
+  function columnLetter(column) {
+    let result = '';
+    while (column > 0) {
+      const remainder = (column - 1) % 26;
+      result = String.fromCharCode(65 + remainder) + result;
+      column = Math.floor((column - 1) / 26);
+    }
+    return result;
   }
 
-  if (!data || !data.teacherId || !data.className || !data.academicYear) {
-    throw new Error('Missing markbook details.');
+  function readAllSheetsWithBatchGet() {
+    const ranges = [];
+    const rangeNames = [];
+
+    sheetNames.forEach(name => {
+      const sheet = sheets[name];
+      const lastRow = sheet.getLastRow();
+      const lastColumn = name === 'MarkbookMarks'
+        ? 13
+        : sheet.getLastColumn();
+
+      if (lastRow < 1 || lastColumn < 1) {
+        rangeNames.push(name);
+        ranges.push(null);
+        return;
+      }
+
+      const escapedName = "'" + name.replace(/'/g, "''") + "'";
+      ranges.push(
+        escapedName + '!A1:' + columnLetter(lastColumn) + lastRow
+      );
+      rangeNames.push(name);
+    });
+
+    const activeRanges = ranges.filter(Boolean);
+    const response = Sheets.Spreadsheets.Values.batchGet(
+      ss.getId(),
+      {
+        ranges: activeRanges,
+        valueRenderOption: 'FORMATTED_VALUE'
+      }
+    );
+
+    const result = {};
+    let responseIndex = 0;
+    rangeNames.forEach((name, index) => {
+      if (!ranges[index]) {
+        result[name] = [[]];
+      } else {
+        const valueRange = response.valueRanges[responseIndex++];
+        result[name] = valueRange && valueRange.values
+          ? valueRange.values
+          : [[]];
+      }
+    });
+    return result;
   }
 
-  const teacherSheet = ss.getSheetByName('Teachers');
-  const assignmentSheet = ss.getSheetByName('TeacherAssignments');
-  const classTeacherSheet = ss.getSheetByName('ClassTeacherAssignments');
-  const subjectSheet = ss.getSheetByName('MarkbookSubjects');
-  const marksSheet = ss.getSheetByName('MarkbookMarks');
-  const studentsSheet = ss.getSheetByName('Students');
-
-  if (
-    !teacherSheet || !assignmentSheet || !classTeacherSheet ||
-    !subjectSheet || !marksSheet || !studentsSheet
-  ) {
-    throw new Error('Markbook database sheets not found.');
+  function readAllSheetsWithSpreadsheetApp() {
+    const result = {};
+    sheetNames.forEach(name => {
+      const sheet = sheets[name];
+      if (name === 'MarkbookMarks') {
+        const lastRow = sheet.getLastRow();
+        result[name] = lastRow > 0
+          ? sheet.getRange(1, 1, lastRow, 13).getDisplayValues()
+          : [[]];
+      } else {
+        result[name] = sheet.getDataRange().getDisplayValues();
+      }
+    });
+    return result;
   }
 
-  const teacherData = readTimedSheet(teacherSheet, 'teachersRead');
-  const assignmentData = readTimedSheet(assignmentSheet, 'teacherAssignmentsRead');
-  const classTeacherData = readTimedSheet(classTeacherSheet, 'classTeacherAssignmentsRead');
-  const subjectData = readTimedSheet(subjectSheet, 'markbookSubjectsRead');
-  const marksReadStartedAt = Date.now();
-  const lastMarkRow = marksSheet.getLastRow();
-  const marksData = lastMarkRow > 0
-    ? marksSheet.getRange(1, 1, lastMarkRow, 13).getDisplayValues()
-    : [[]];
-  timingMs.markbookMarksRead = Date.now() - marksReadStartedAt;
-  const studentData = readTimedSheet(studentsSheet, 'studentsRead');
+  let tableData;
+  const batchStartedAt = Date.now();
+  try {
+    tableData = readAllSheetsWithBatchGet();
+    timingMs.batchGetRead = Date.now() - batchStartedAt;
+    timingMs.readMethod = 'Sheets API batchGet';
+  } catch (batchError) {
+    // Preserve the existing working read path if the advanced service
+    // is unavailable or the batch request fails.
+    timingMs.batchGetFailed = true;
+    tableData = readAllSheetsWithSpreadsheetApp();
+    timingMs.fallbackRead = Date.now() - batchStartedAt;
+    timingMs.readMethod = 'SpreadsheetApp fallback';
+  }
+
+  const teacherData = tableData.Teachers;
+  const assignmentData = tableData.TeacherAssignments;
+  const classTeacherData = tableData.ClassTeacherAssignments;
+  const subjectData = tableData.MarkbookSubjects;
+  const marksData = tableData.MarkbookMarks;
+  const studentData = tableData.Students;
 
   function columns(headers) {
     const result = {};
@@ -3364,7 +3445,6 @@ function getMarkbookRegister(data) {
     }
   };
 }
-
 function moveStudentToDropbox(studentId) {
   if (!String(studentId || '').trim()) {
     throw new Error('Student ID is missing.');
