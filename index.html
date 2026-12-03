@@ -12344,7 +12344,8 @@ document.getElementById('markbook-new-load')
     const payload = {
       teacherId: window.markbookTeacher.teacherId,
       className: selectedClass,
-      academicYear: academicYear
+      academicYear: academicYear,
+      examination: selectedExam
     };
     const loadStudentsStartedAt = performance.now();
     console.log('[Markbook] Load Students started:', new Date().toLocaleTimeString());
