@@ -12011,7 +12011,7 @@ studentSuggestions.style.display = 'none';
 
         field = document.createElement('select');
 
-        ['', 'A', 'B', 'C', 'D'].forEach(function(grade) {
+        ['', 'A+', 'A', 'B', 'C', 'D'].forEach(function(grade) {
           const option = document.createElement('option');
           option.value = grade;
           option.textContent = grade || 'Choose Grade';
@@ -12624,7 +12624,7 @@ if (!studentSelect.dataset.searchEventsAttached) {
 
       field = document.createElement('select');
 
-      ['', 'A', 'B', 'C', 'D'].forEach(function(grade) {
+      ['', 'A+', 'A', 'B', 'C', 'D'].forEach(function(grade) {
 
         const option = document.createElement('option');
 
@@ -12757,7 +12757,7 @@ function flushMarkbookPending(manual) {
     if (isMinor) {
       const grade = String(value).trim().toUpperCase();
 
-      if (!['A', 'B', 'C', 'D'].includes(grade)) {
+      if (!['A+', 'A', 'B', 'C', 'D'].includes(grade)) {
         message.textContent =
           'Invalid grade for ' + student.studentName;
         validationError = true;
